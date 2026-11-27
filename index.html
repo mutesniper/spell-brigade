@@ -528,6 +528,15 @@ body:has(#menu.hidden) #consoleFrame,body:has(#menu[hidden]) #consoleFrame{botto
 .net-classes canvas{width:26px;height:26px}
 .net-entry,.net-players{grid-template-columns:repeat(2,minmax(0,1fr))}
 .net-entry{gap:11px}
+.net-relay{grid-column:1/-1;font:500 11px/1.5 var(--ui);color:#c7bacf}
+.net-relay summary{width:fit-content;cursor:pointer}
+.net-relay summary:focus-visible,.net-relay input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.net-relay[open] summary{color:var(--ink)}
+.net-relay p{margin:5px 0}
+.net-relay-fields{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:6px}
+.net-relay-fields label{display:grid;gap:3px;min-width:0}
+.net-relay-fields input{width:100%;min-width:0;border:1px solid #887a906e;border-radius:3px;padding:5px 7px;font:500 12px var(--mono);background:#141418;color:#f0eaf2}
+@media(max-width:480px){.net-relay-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.net-relay-fields label:first-child{grid-column:1/-1}}
 .net-entry-card{display:flex;flex-direction:column;margin:0;padding:15px;border:1px solid #88778e65;border-radius:5px;background:linear-gradient(130deg,#302936,#24202b)}
 .net-entry-card.host-card{border-color:#9dad6a7a;background:linear-gradient(128deg,#34382c,#25232a 84%)}
 .net-entry-card h3,.net-roster-heading h3{margin:0;font-size:16px;line-height:1.4}
@@ -562,9 +571,17 @@ body:has(#menu.hidden) #consoleFrame,body:has(#menu[hidden]) #consoleFrame{botto
 .net-launch{margin-top:11px}
 #netAwaitHost{display:block;flex:1;text-align:center;color:#d5e9aa;background:#2c342764;border:1px solid #84995162;padding:9px;border-radius:4px;font-size:12px}
 .net-footer{align-items:center;min-height:22px;margin-top:9px}
-.net-footer:has(#netMessage:empty):has(#netLeave[hidden]){display:none}
+.net-footer:has(#netMessage:is(:empty,[hidden])):has(#netLeave[hidden]){display:none}
+.net-footer:has(#netMessage[hidden]){justify-content:flex-end}
 #netMessage{font:500 11px/1.55 var(--ui);color:#d9cadd;margin:0;overflow-wrap:anywhere}
 #netLeave{height:28px;font-size:11px;flex:none}
+.net-diagnostic{--indicator:#ac9eb9;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:8px;margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line);font:500 11px/1.52 var(--ui);color:#ded6e6}
+.net-diagnostic strong{position:relative;font-weight:700;color:var(--indicator);white-space:nowrap}
+.net-diagnostic span{min-width:0;overflow-wrap:anywhere}
+.net-diagnostic[data-state=connecting]{--indicator:#efc48e}
+.net-diagnostic[data-state=ready]{--indicator:#ccdf9c}
+.net-diagnostic[data-state=error]{--indicator:#ffb8a8}
+@media(max-height:540px) and (min-width:481px){.net-diagnostic{margin-top:5px;padding-top:4px;font-size:10px}}
 button:disabled{cursor:default}
 .online-lobby button:disabled,#startBtn:disabled{opacity:.55}
 .net-ping{pointer-events:auto;padding:3px 7px;border-radius:4px;display:flex;align-items:center;gap:6px;min-height:21px;border:1px solid #a4b88950;background:#1b201bdc;font-size:10px;color:#cbd5c0}
@@ -579,6 +596,69 @@ button:disabled{cursor:default}
 @media(max-width:700px){.online-link .icon{width:11px;height:11px}.lobby-history{flex-wrap:wrap;max-width:calc(100vw - 28px)}.net-ping{min-height:18px;font-size:9px;gap:4px}.abilities{gap:3px}.ult-readout{font-size:10px}}
 @media(max-width:480px){.online-lobby{padding:14px;max-height:91dvh}.net-classes{margin:12px 0}.net-classes button{gap:2px;font-size:11px}.net-classes canvas{width:20px;height:20px}.net-entry{grid-template-columns:1fr;gap:7px}.net-entry-card{padding:10px 12px}.net-entry-card h3{font-size:14px}.net-entry-card p,.net-entry-card label{margin:3px 0 6px}.net-entry-card .primary,.net-join-row .secondary{height:33px}.net-member{min-height:44px;padding:3px 5px;gap:3px}.net-member canvas{width:26px;height:26px}.net-member strong{font-size:11px}.net-invite{padding:8px 10px}.net-roster-heading{margin-top:10px}.net-ping{padding:2px 5px}}
 @media(max-height:540px) and (min-width:481px){.online-lobby{max-height:94dvh;padding:10px 18px}.net-heading h2{font-size:22px}.net-heading .modal-kicker{font-size:8px}.net-classes{margin:6px 0;padding-top:2px}.net-classes button{min-height:23px;font-size:10px}.net-classes canvas{height:17px;width:17px}.net-entry-card{padding:8px 11px}.net-entry-card h3{font-size:14px}.net-entry-card p,.net-entry-card label{margin:2px 0 6px}.net-invite{padding:3px 8px}#netCode{font-size:18px}.net-roster-heading{margin:4px 0}.net-member{min-height:27px;padding:1px 5px}.net-member canvas{height:23px;width:23px}.net-member strong,.net-member span{font-size:10px}.net-players{gap:3px}.net-launch,.net-footer{margin-top:4px}.net-launch .primary{height:26px}.net-footer #netLeave{height:23px}.abilities .dash-panel{padding:3px 6px}}
+@media(max-height:400px) and (min-width:481px){
+  .online-lobby:has(#netRoom:not([hidden])) #netIntro,.online-lobby .net-heading .modal-kicker{display:none}
+  .online-lobby .net-heading h2{margin:0}
+  .online-lobby .net-classes{margin:4px 0}
+}
+.tactic-menu {position:relative;pointer-events:auto;color:#e5deef;font:600 11px var(--ui);z-index:2}
+.tactic-menu summary {display:flex;align-items:center;gap:7px;width:max-content;cursor:pointer;list-style:none;background:#1a1923ee;border:1px solid #665877;border-radius:4px;padding:5px 8px}
+.tactic-menu summary::-webkit-details-marker {display:none}
+.tactic-menu summary .icon {height:13px;width:13px;color:#bde7d9}
+.tactic-menu summary kbd,.signal-options kbd {color:#b0a4b7;font:600 10px var(--mono)}
+.tactic-menu[open] summary,.tactic-menu summary:focus-visible {border-color:#b4ddcd}
+.signal-options {position:absolute;top:calc(100% + 4px);left:0;min-width:140px;background:#191821f5;border:1px solid #73677b;padding:4px;border-radius:5px;box-shadow:0 6px 22px #0007}
+.signal-options button {width:100%;display:flex;align-items:center;gap:12px;padding:6px 8px;text-align:left;color:#ebe5ed;font:600 12px var(--ui);border:1px solid transparent;border-radius:3px;background:none}
+.signal-options button:hover,.signal-options button:focus-visible {background:#35323b;color:#d6f8ad}
+.party-row.down .hp-track i {background:#71e5ca;opacity:1}
+#eventHud[data-event=rescue] .panel-title,#eventHud[data-event=extraction] .panel-title {color:#99f2d8}
+#eventHud[data-event=escort] .panel-title {color:#9eddfb}
+#eventHud[data-event=rescue] .event-track i,#eventHud[data-event=extraction] .event-track i {background:#77e4bd}
+#eventHud[data-event=escort] .event-track i {background:#87cfee}
+#endScreen[data-outcome=extracted] #resultTitle,#endShards {color:#d4f597}
+.end-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.lobby-history {flex-wrap:wrap}
+@media(max-width:430px) {
+  .lobby-history {gap:5px}
+  .lobby-history .guide-link {padding-inline:6px}
+  .end-stats {column-gap:12px}
+  .end-stats span {font-size:11px}
+  .end-stats b {font-size:12px}
+  .tactic-menu summary {padding:4px 6px;font-size:10px}
+}
+@media(max-height:560px) {
+  .hud-right-stack #eventHud .panel-title {display:flex}
+  .tactic-menu summary {padding:2px 6px}
+}
+.guide-link.talent-link{color:#efcdff;border-color:#c292e660;background:#302439dd}
+.talents-dialog{width:min(520px,calc(100vw - 24px));max-height:90vh;max-height:90dvh;margin:auto;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border:1px solid #a888b085;border-radius:8px;padding:clamp(16px,2.5vw,28px);color:var(--ink);background:radial-gradient(ellipse at 105% -15%,#61456755,transparent 55%),linear-gradient(135deg,#2b2532,#19171f 80%);box-shadow:0 20px 95px #08050ce6}
+.talents-dialog::backdrop{background:#0b0812c9}
+.talents-heading,.talent-name,.talents-purse,.talents-purse>span{display:flex;align-items:center}
+.talents-heading{justify-content:space-between;gap:12px;align-items:flex-start}
+.talents-heading h2{display:flex;gap:9px;align-items:center;margin:0;font-size:clamp(22px,3vw,29px);letter-spacing:.02em;color:#f3eaf5}
+.talents-heading h2 .icon{height:25px;width:25px;color:#e4bdff}
+.talents-heading p{margin:6px 0 0;font-size:12px;line-height:1.55;color:#c9bfd0}
+#talentsClose{flex:none;font-size:19px}
+.talents-purse{margin:16px 0 12px;padding:9px 13px;justify-content:space-between;border:1px solid #a480b56b;border-radius:5px;background:linear-gradient(100deg,#45304e,#29232d 88%)}
+.talents-purse>span{gap:9px;font-size:12px;color:#eed0fb;font-weight:650}
+.talents-purse b{font:700 23px/1.15 var(--mono);color:#fae5ff}
+.talent-shard{display:inline-block;width:10px;height:15px;background:linear-gradient(120deg,#f5deff 42%,#bc83e3 44%);clip-path:polygon(50% 0,100% 45%,52% 100%,0 48%)}
+.talent-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;list-style:none;padding:0;margin:0}
+.talent-grid li{--talent-color:#dfb3f7;min-width:0;display:grid;grid-template-columns:1fr auto;align-content:start;gap:0 5px;padding:12px;background:#25212b;border:1px solid #84708d6b;border-radius:5px}
+.talent-grid [data-track="move"]{--talent-color:#9cd3e4}.talent-grid [data-track="rescue"]{--talent-color:#c8e2a2}.talent-grid [data-track="resist"]{--talent-color:#f1bb9c}
+.talent-name{grid-column:1/-1;gap:6px}.talent-name .icon{color:var(--talent-color);width:18px;height:18px}
+.talent-name h3{font:700 14px/1.3 var(--ui);margin:0;color:#f1eaf0}
+.talent-grid li>p{grid-column:1/-1;margin:5px 0 10px;font-size:11px;line-height:1.5;color:#c3b8ca}
+.talent-meter{display:flex;align-items:center;gap:3px;max-width:90px}
+.talent-meter i{flex:1;height:4px;background:#49414f;border-radius:1px}.talent-meter i.on{background:var(--talent-color)}
+.talent-level{font:600 10px/1.2 var(--mono);color:#c9bdce;white-space:nowrap}
+.talent-buy{grid-column:1/-1;margin-top:9px;min-height:30px;border:1px solid #aa86bc9c;border-radius:3px;background:#44334c;color:#f2ddff;font:650 12px var(--ui);letter-spacing:.02em}
+.talent-buy:not(:disabled):hover{border-color:#d4b2e8;background:#513d5e}
+.talent-buy:disabled{color:#b4a6bc;border-color:#71617c70;background:#302a35}
+.talent-rules{margin-top:13px;font-size:11px;color:#c9bdce}.talent-rules summary{cursor:pointer}.talent-rules p{margin:5px 0 0;color:#c5bbcb;line-height:1.7}
+#talentFeedback{font:500 11px/1.5 var(--ui);margin:5px 0 0;color:#dbebba}#talentFeedback:empty{display:none}
+@media(max-width:410px){.talents-dialog{padding:13px}.talent-grid{gap:6px}.talent-grid li{padding:9px}.talent-grid li>p{min-height:32px;margin:4px 0}.talent-name h3{font-size:12px}.talents-purse{margin:11px 0 8px}}
+@media(max-height:500px){.talents-dialog{max-height:95vh;max-height:95dvh;padding:12px 17px}.talents-heading h2{font-size:21px}.talents-purse{margin:6px 0;padding:5px 9px}.talent-grid{gap:6px}.talent-grid li{padding:7px 10px}.talent-grid li>p{margin:3px 0 5px}.talent-buy{min-height:25px;margin-top:5px}.talent-rules{margin-top:7px}}
 </style>
 </head>
 <body data-mode="menu">
@@ -630,6 +710,14 @@ button:disabled{cursor:default}
       <label for="netCodeInput">房间 ID</label>
       <div class="net-join-row"><input id="netCodeInput" type="text" placeholder="arcane-xxxxx" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required><button id="netJoin" class="secondary" type="submit">加入</button></div>
     </form>
+    <details class="net-relay" id="netRelay"><summary>自定义 TURN（可选）</summary>
+      <p id="netRelayHint">留空使用公共节点。自定义中继凭据仅在本标签页使用。</p>
+      <div class="net-relay-fields">
+        <label>TURN 地址<input type="text" id="netRelayUrl" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="turns:主机名:443?transport=tcp" aria-describedby="netRelayHint"></label>
+        <label>用户名<input type="text" id="netRelayUser" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <label>密码<input type="password" id="netRelayPassword" autocomplete="new-password" spellcheck="false"></label>
+      </div>
+    </details>
   </section>
   <section id="netRoom" class="net-room" aria-label="房间信息" hidden>
     <div class="net-invite"><div><label for="netCode">房间 ID</label><input id="netCode" type="text" readonly spellcheck="false" aria-label="房间 ID"></div><button id="netCopy" type="button" class="secondary">复制 ID</button></div>
@@ -638,11 +726,12 @@ button:disabled{cursor:default}
     <div class="net-launch"><button type="button" id="netBegin" class="primary"><span class="icon" data-icon="swords" aria-hidden="true"></span>开始联机战斗</button><span id="netAwaitHost" hidden>已就绪，等待房主开始战斗</span></div>
   </section>
   <div class="net-footer"><p id="netMessage" role="status" aria-live="polite"></p><button type="button" id="netLeave" class="secondary" hidden>离开房间</button></div>
+  <p class="net-diagnostic" role="status" aria-live="polite" aria-atomic="true"><strong>实时连接诊断</strong><span id="netDiagnostic">等待创建或加入房间。</span></p>
 </dialog>
 <main id="menu" class="menu">
   <div class="lobby-scene">
     <section class="hero-title"><div class="eyebrow"><i></i> FRIENDLY FIRE FRENZY</div><h1>友伤狂潮<span>.</span></h1><p><span id="squadCaption">三人法师小队</span> <b>／</b> 弹幕生存</p>
-      <div class="lobby-history"><span class="best-readout"><span id="lobbyBestLabel">本地最高分</span> <b id="lobbyBest">0</b></span><button type="button" id="onlineBtn" class="guide-link online-link" aria-haspopup="dialog" aria-controls="onlineLobby"><span class="icon" data-icon="party" aria-hidden="true"></span><strong>联机大厅</strong></button><button type="button" id="lobbyGuideBtn" class="guide-link" aria-haspopup="dialog" aria-controls="reactionGuide">奥术图鉴 <span aria-hidden="true">↗</span></button></div>
+      <div class="lobby-history"><span class="best-readout"><span id="lobbyBestLabel">本地最高分</span> <b id="lobbyBest">0</b></span><button type="button" id="onlineBtn" class="guide-link online-link" aria-haspopup="dialog" aria-controls="onlineLobby"><span class="icon" data-icon="party" aria-hidden="true"></span><strong>联机大厅</strong></button><button type="button" id="lobbyGuideBtn" class="guide-link" aria-haspopup="dialog" aria-controls="reactionGuide">奥术图鉴 <span aria-hidden="true">↗</span></button><button type="button" id="talentsBtn" class="guide-link talent-link" aria-haspopup="dialog" aria-controls="talentsDialog"><span class="icon" data-icon="runes" aria-hidden="true"></span>奥术天赋</button></div>
     </section>
     <div class="field-caption"><span class="caption-bar"></span><span><small>BATTLEFIELD <b>/ 01</b></small><strong>遗忘祭坛</strong></span></div>
     <div class="field-index" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -659,17 +748,20 @@ button:disabled{cursor:default}
         <button type="button" data-variant="classic" aria-pressed="true" aria-describedby="variantHint"><span class="icon" data-icon="swords"></span>经典生存</button>
         <button type="button" data-variant="abyss" aria-pressed="false" aria-describedby="variantHint"><span class="icon" data-icon="abyss"></span>无尽深渊</button>
       </div>
-      <p id="variantHint"><span class="classic-hint">迎战暗影怪潮，每 2 分钟遭遇一位领主。</span><span class="abyss-hint">每 30 秒开启新波次，随机更替全局词缀。</span></p>
+      <p id="variantHint"><span class="classic-hint">每 2 分钟遭遇领主。存活 10 分钟后，全队到中央守门 20 秒撤离。</span><span class="abyss-hint">每 30 秒开启新波次，随机更替全局词缀。</span></p>
     </section>
     <div class="roster-bottom"><div class="party-note"><span class="icon" data-icon="party"></span><span>出战小队</span><b id="squadFormation">1 玩家 <i>+</i> 2 AI</b></div>
     <button type="button" id="startBtn" class="primary" title="进入战场（Enter）"><span class="icon" data-icon="swords"></span><strong>进入战场</strong><span class="icon arrow" data-icon="arrow"></span></button></div>
   </aside>
 </main>
-<footer class="controls-bar"><span class="touch-guide"><span class="icon" data-icon="crosshair"></span> 左侧方向键移动 · 右侧闪烁与瞄准</span><div class="control-title"><span class="icon" data-icon="keyboard"></span> 操作</div><div class="key-tip"><kbd>WASD</kbd> 移动</div><div class="key-tip"><kbd>SPACE</kbd> 闪烁</div><div class="key-tip"><span class="icon" data-icon="mouse"></span> 鼠标瞄准</div><div class="key-tip"><kbd>Q</kbd> 大招</div><div class="key-tip"><kbd>F</kbd> 自动瞄准</div><div class="key-tip"><kbd>ESC</kbd> 暂停</div><div class="key-tip codex-tip"><kbd>G</kbd> 图鉴</div><span class="footer-brand"><i></i> ARCANE BRIGADE</span></footer>
+<footer class="controls-bar"><span class="touch-guide"><span class="icon" data-icon="crosshair"></span> 左侧方向键移动 · 右侧闪烁与瞄准</span><div class="control-title"><span class="icon" data-icon="keyboard"></span> 操作</div><div class="key-tip"><kbd>WASD</kbd> 移动</div><div class="key-tip"><kbd>SPACE</kbd> 闪烁</div><div class="key-tip"><span class="icon" data-icon="mouse"></span> 鼠标瞄准</div><div class="key-tip"><kbd>Q</kbd> 大招</div><div class="key-tip"><kbd>F</kbd> 自动瞄准</div><div class="key-tip"><kbd>1–4</kbd> 战术信号</div><div class="key-tip"><kbd>ESC</kbd> 暂停</div><div class="key-tip codex-tip"><kbd>G</kbd> 图鉴</div><span class="footer-brand"><i></i> ARCANE BRIGADE</span></footer>
 <div id="hud" class="hud hidden">
   <div class="hud-top">
     <div class="hud-left-stack">
       <section class="hud-party panel"><div class="panel-title"><span class="icon" data-icon="party"></span><b>旅团小队</b><small>SQUAD</small></div><div id="partyRows"></div></section>
+      <details class="tactic-menu" id="tacticMenu"><summary aria-label="选择战术信号"><span class="icon" data-icon="party" aria-hidden="true"></span>战术信号 <kbd>1–4</kbd></summary>
+        <div class="signal-options"><button type="button" data-callout="1"><kbd>1</kbd>集合！</button><button type="button" data-callout="2"><kbd>2</kbd>小心友伤！</button><button type="button" data-callout="3"><kbd>3</kbd>救命！</button><button type="button" data-callout="4"><kbd>4</kbd>漂亮！</button></div>
+      </details>
       <details id="abyssAffix" class="abyss-affix" hidden><summary title="查看当前环境词缀"><span class="icon" data-icon="abyss"></span><span id="abyssAffixName"></span><span class="icon affix-chevron" data-icon="down"></span></summary><p id="abyssAffixDesc"></p></details>
     </div>
     <div class="hud-center-stack">
@@ -716,9 +808,24 @@ button:disabled{cursor:default}
 <section id="pauseScreen" class="overlay hidden" aria-label="暂停与当前构筑"><div class="modal pause-modal"><div class="modal-kicker"><span class="icon" data-icon="pause"></span> TACTICAL PAUSE</div><h2>战术暂停</h2><p class="modal-sub">当前法术与旅团附魔</p><div id="buildList" class="build-list"></div>
   <div class="pause-guide"><button type="button" id="pauseGuideBtn" class="guide-link" aria-haspopup="dialog" aria-controls="reactionGuide">奥术图鉴 <span aria-hidden="true">↗</span></button><span>本局触发 <b id="pauseReactionCount">0</b> 次元素反应</span></div><div class="modal-buttons"><button type="button" id="resumeBtn" class="primary"><strong>继续战斗</strong><span class="icon arrow" data-icon="arrow"></span></button><button type="button" id="quitBtn" class="secondary">结束本局</button></div></div></section>
 <section id="upgradeScreen" class="overlay hidden" aria-label="升级强化选择"><div class="modal choices-modal"><div class="modal-kicker"><span class="icon" data-icon="runes"></span> ARCANE AUGMENT</div><h2>选择一项强化</h2><p class="modal-sub">共享经验已充满，点击卡牌或按 1／2／3 选择。</p><div id="choiceGrid" class="choice-grid"></div><p id="netUpgradeWait" role="status" hidden></p></div></section>
-<section id="endScreen" class="overlay hidden" aria-label="战斗结算"><div class="modal end-modal"><div class="modal-kicker"><span class="icon" data-icon="swords"></span> BATTLE REPORT</div><h2>战斗结算 <small id="resultVariant" class="result-variant">经典生存</small></h2><div class="end-score"><div><span>本局得分</span><strong id="endScore">0</strong></div><div><span id="endBestLabel">本地最高分</span><b id="endBest">0</b></div></div>
+<section id="endScreen" class="overlay hidden" aria-label="战斗结算"><div class="modal end-modal"><div class="modal-kicker"><span class="icon" data-icon="swords"></span> BATTLE REPORT</div><h2><span id="resultTitle">战斗结算</span> <small id="resultVariant" class="result-variant">经典生存</small></h2><div class="end-score"><div><span>本局得分</span><strong id="endScore">0</strong></div><div><span id="endBestLabel">本地最高分</span><b id="endBest">0</b></div></div>
   <div id="newBestTag" class="new-best" hidden>刷新最高分</div>
-  <div class="end-stats"><div><span>存活时间</span><b id="endTime">00:00</b></div><div><span>元素反应</span><b id="endReactions">0 次</b></div><div><span>旅团总输出</span><b id="endDamage">0</b></div><div><span>友军误伤</span><b id="endFriendly">0</b></div><div><span>怪物击破</span><b id="endKills">0</b></div><div><span>旅团等级</span><b id="endLevel">1</b></div><div><span>领主击破</span><b id="endBoss">0</b></div></div><div class="modal-buttons"><button type="button" id="retryBtn" class="primary"><strong>再次出战</strong><span class="icon arrow" data-icon="arrow"></span></button><button type="button" id="menuBtn" class="secondary">职业选择</button></div></div></section>
+  <div class="end-stats"><div><span>奥术碎片</span><b id="endShards">—</b></div><div><span>成功救援</span><b id="endRescues">0</b></div><div><span>护送完成</span><b id="endEscorts">0</b></div><div><span>存活时间</span><b id="endTime">00:00</b></div><div><span>元素反应</span><b id="endReactions">0 次</b></div><div><span>旅团总输出</span><b id="endDamage">0</b></div><div><span>友军误伤</span><b id="endFriendly">0</b></div><div><span>怪物击破</span><b id="endKills">0</b></div><div><span>旅团等级</span><b id="endLevel">1</b></div><div><span>领主击破</span><b id="endBoss">0</b></div></div><div class="modal-buttons"><button type="button" id="retryBtn" class="primary"><strong>再次出战</strong><span class="icon arrow" data-icon="arrow"></span></button><button type="button" id="menuBtn" class="secondary">职业选择</button></div></div></section>
+<dialog id="talentsDialog" class="talents-dialog" aria-labelledby="talentsTitle" aria-describedby="talentsIntro">
+  <header class="talents-heading">
+    <div><h2 id="talentsTitle"><span class="icon" data-icon="runes" aria-hidden="true"></span>奥术天赋</h2><p id="talentsIntro">消耗碎片永久强化自己的法师，于下次出战生效。</p></div>
+    <button id="talentsClose" type="button" class="tool-btn square" aria-label="关闭奥术天赋" autofocus>×</button>
+  </header>
+  <div class="talents-purse"><span><i class="talent-shard" aria-hidden="true"></i>可用奥术碎片</span><b id="talentShards">0</b></div>
+  <ul class="talent-grid" aria-label="永久天赋">
+    <li data-track="move"><div class="talent-name"><span class="icon" data-icon="blink"></span><h3>移动速度</h3></div><p>每级提升 5% 移速。</p><div class="talent-meter" aria-hidden="true"></div><small class="talent-level"></small><button type="button" class="talent-buy" data-buy-talent="move"></button></li>
+    <li data-track="rescue"><div class="talent-name"><span class="icon" data-icon="party"></span><h3>救援速度</h3></div><p>每级提升 15% 法阵救援效率。</p><div class="talent-meter" aria-hidden="true"></div><small class="talent-level"></small><button type="button" class="talent-buy" data-buy-talent="rescue"></button></li>
+    <li data-track="spell"><div class="talent-name"><span class="icon" data-icon="runes"></span><h3>初始法术等级</h3></div><p>每级使职业初始法术提高 1 级。</p><div class="talent-meter" aria-hidden="true"></div><small class="talent-level"></small><button type="button" class="talent-buy" data-buy-talent="spell"></button></li>
+    <li data-track="resist"><div class="talent-name"><span class="icon" data-icon="friendly"></span><h3>友伤抗性</h3></div><p>每级减免 10% 受到的友军伤害。</p><div class="talent-meter" aria-hidden="true"></div><small class="talent-level"></small><button type="button" class="talent-buy" data-buy-talent="resist"></button></li>
+  </ul>
+  <details class="talent-rules"><summary>碎片如何获得？</summary><p>每存活满 30 秒或每击杀 20 个敌人获得 1 枚碎片。团灭或成功撤离额外获得 1 枚，成功撤离再获得 12 枚。主动结束时按存活时间与击杀数结算。</p></details>
+  <p id="talentFeedback" role="status" aria-live="polite"></p>
+</dialog>
 <script>
 const Sound = (() => {
   let ctx, master, noiseBuffer;
@@ -1534,11 +1641,13 @@ const Combat = (() => {
     if(!a || a.hp<=0 || a.invuln>0 || amount<=0) return 0;
     if(friendly && !(g.ff>0)) return 0;
     const ffRate=g.ff*(g.abyss?.affix==='frenzy'?2:1);
-    const damage=Math.min(a.hp,Math.max(1,Math.round(friendly?amount*ffRate:amount)));
+    const resistance = friendly ? clamp((a.talents?.resist || 0)*.1,0,1) : 0;
+    const damage=Math.min(a.hp,Math.max(1,Math.round(friendly?amount*ffRate*(1-resistance):amount)));
     a.hp -= damage;
     a.invuln = friendly ? .40 : .46;
     a.hitFlash = .23;
-    knock(g,a,x,y,friendly ? 28 : 12);
+    if (a.hp > 0) knock(g,a,x,y,friendly ? 28 : 12);
+    else World.down(a);
     if(friendly) {
       g.stats.friendly+=damage;
       g.stats.friendlyHits=(g.stats.friendlyHits || 0)+1;
@@ -1974,7 +2083,7 @@ const Combat = (() => {
     }
     c.restore();
   }
-  return {initActor,changeKind,colorFor,tick,hurt,enemyHit,build,choices,apply,ground,air,nova,spells,enchants,spark,setColors};
+  return {initActor,changeKind,colorFor,tick,hurt,enemyHit,build,choices,apply,ground,air,nova,spells,enchants,spark,setColors,startSpell};
 })();
 </script>
 <script>
@@ -1983,6 +2092,9 @@ const World = (() => {
   const limit = (n, low, high) => Math.max(low, Math.min(high, n));
   const rand = (low, high) => low + Math.random() * (high - low);
   const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const rescueRadius = 64;
+  const eventKinds = ['ritual', 'obelisk', 'escort'];
+  const walkSpeed = a => a.speed * (1 + .05 * (a.talents?.move || 0));
   const species = {
     shade:   { hp: 34, r: 12, speed: 62, damage: 8, xp: 3 },
     skitter: { hp: 21, r: 9,  speed: 98, damage: 5, xp: 2 },
@@ -2030,18 +2142,32 @@ const World = (() => {
     return enemy;
   }
 
+  function nextEventBag(previous) {
+    const bag = eventKinds.slice();
+    for (let i = bag.length-1; i > 0; i--) {
+      const j = Math.floor(Math.random()*(i+1));
+      [bag[i],bag[j]] = [bag[j],bag[i]];
+    }
+    if (bag[2] === previous) [bag[0],bag[2]] = [bag[2],bag[0]];
+    return bag;
+  }
+
   function init(g) {
     Reactions.init(g);
     g.combo = {count:0,until:0};
     if(g.variant==='abyss')Abyss.init(g); else g.abyss=null;
+    const eventBag = nextEventBag(null);
     g.worldState = {
       lastId: 0, spawnCd: 0.8, nextEvent: 45, nextBoss: 120,
-      nextEventKind: Math.random() < 0.5 ? 'ritual' : 'obelisk'
+      nextEventKind:eventBag.pop(), eventBag
     };
     g.magnetRadius = 104;
+    g.extracted = false;
     for (const hero of g.team) {
       hero.reviveLeft = 0;
       hero.downed = false;
+      hero.rescueProgress = 0;
+      hero.rescuers = 0;
     }
     for (let i = 0; i < 6; i++) {
       createEnemy(g, i % 3 === 2 ? 'skitter' : 'shade', pointAround(g, g.team[0], 220, 380));
@@ -2064,8 +2190,9 @@ const World = (() => {
 
   function eventStart(g) {
     const state = g.worldState, kind = state.nextEventKind;
-    state.nextEventKind = kind === 'ritual' ? 'obelisk' : 'ritual';
-    const r = kind === 'ritual' ? 78 : 52;
+    if (!state.eventBag.length) state.eventBag = nextEventBag(kind);
+    state.nextEventKind = state.eventBag.pop();
+    const r = kind === 'ritual' ? 78 : kind === 'escort' ? 80 : 52;
     const anchor=spawnAnchor(g);
     let pos = pointAround(g, anchor, 145, 310, 95);
     for (let i = 0; i < 5 && g.events.some(v => gap(v, pos) < v.r + r + 24); i++) {
@@ -2073,8 +2200,23 @@ const World = (() => {
     }
     const ev = { ...pos, id: ++state.lastId, kind, r, progress: 0, elapsed: 0 };
     if (kind === 'obelisk') ev.enemy = createEnemy(g, 'obelisk', pos);
+    if (kind === 'escort') {
+      const end = pointAround(g, pos, 250, 360, 90);
+      ev.goalX = end.x; ev.goalY = end.y;
+      ev.routeLength = gap(end, pos);
+    }
     g.events.push(ev);
-    toast(kind === 'ritual' ? '净化仪式圈已显现 · 进入光环为仪式充能' : '黑暗方尖碑已显现 · 击碎它以取得遗物');
+    toast({ritual:'净化仪式圈已显现 · 进入光环为仪式充能', obelisk:'黑暗方尖碑已显现 · 击碎它以取得遗物',
+      escort:'移动护送 · 靠近能量球，将它送至终点法阵'}[kind]);
+  }
+
+  function openExtraction(g) {
+    if (g.variant === 'abyss' || g.time < 600 || g.worldState.portalOpened) return;
+    g.worldState.portalOpened = true;
+    g.events.push({id:++g.worldState.lastId, kind:'extraction', x:g.w/2, y:g.h/2, r:126,
+      progress:0, elapsed:0, members:0, held:0});
+    toast('撤离传送门已开启 · 全队在地图中心坚守 20 秒');
+    Sound.play('level');
   }
 
   function spawnWaves(g, dt) {
@@ -2175,21 +2317,39 @@ const World = (() => {
     e.y = limit(e.y + uy * speed * dt, e.r, g.h - e.r);
   }
 
+  function down(a) {
+    if (a.downed) return;
+    a.downed = true; a.moving = false;
+    a.rescuers = 0; a.rescueProgress = 0; a.reviveLeft = 3;
+  }
+
+  function updateRescue(g, dt) {
+    // Revived actors start supporting other circles on the following simulation step.
+    const standing = g.team.filter(h => h.hp > 0);
+    for (const a of g.team) {
+      if (a.hp > 0) continue;
+      down(a);
+      const helpers = standing.filter(h => gap(h, a) <= rescueRadius);
+      a.rescuers = helpers.length;
+      const effort = helpers.reduce((total, h) => total + 1 + .15*(h.talents?.rescue || 0), 0);
+      a.rescueProgress = Math.min(1, a.rescueProgress + dt*effort/3);
+      a.reviveLeft = Math.max(0, (1 - a.rescueProgress)*3);
+      if (a.rescueProgress < 1-1e-9) continue;
+      a.downed = false; a.reviveLeft = 0; a.rescueProgress = 0; a.rescuers = 0;
+      a.hp = Math.ceil(a.maxHp*.5); a.invuln = 1.8;
+      g.stats.rescues = (g.stats.rescues || 0) + 1;
+      toast('救援完成 · 队友已在法阵中复活');
+      Sound.play('chest');
+    }
+  }
+
   function steerTeam(g, dt) {
-    const leader=g.online ? (g.team.find(a=>a.hp>0 && a.human) || g.team.find(a=>a.hp>0)) : g.team[0];
+    const leader=g.team.find(a=>a.hp>0 && (a.human || !g.online && a.id===0)) || g.team.find(a=>a.hp>0);
+    const souls = g.team.filter(a => a.hp <= 0);
+    const portal = g.events.find(ev => ev.kind === 'extraction');
     for (let i = g.online?0:1; i < g.team.length; i++) {
       const h = g.team[i];
-      if (h.hp <= 0) {
-        if (!h.downed) { h.downed = true; h.reviveLeft = 12; }
-        h.reviveLeft -= dt;
-        if (h.reviveLeft <= 0 && leader?.hp > 0) {
-          const near = pointAround(g, leader, 26, 48);
-          h.x = near.x; h.y = near.y; h.hp = Math.ceil(h.maxHp * 0.5);
-          h.downed = false; h.invuln = 1.8; h.reviveLeft = 0;
-          toast('队友重返战场');
-        }
-        continue;
-      }
+      if (h.hp <= 0) { down(h); continue; }
       if(g.online && h.human)continue;
       const p=leader;
       if(!p){h.moving=false;continue;}
@@ -2197,8 +2357,14 @@ const World = (() => {
       let targetX = p.x + (g.online && i===3?0:side * 57);
       let targetY = p.y + (g.online && i===3?-57:39);
       if(h===p){targetX=h.x;targetY=h.y;}
-      const ritual = g.events.find(ev => ev.kind === 'ritual' && gap(p, ev) < ev.r + 28);
-      if (ritual) { targetX = ritual.x + side * 27; targetY = ritual.y + 15; }
+      const soul = souls.reduce((near, s) => (!near || gap(s,h) < gap(near,h)) ? s : near, null);
+      const objective = soul || portal || g.events.find(ev =>
+        (ev.kind === 'ritual' || ev.kind === 'escort') && gap(p,ev) < ev.r + 28);
+      if (objective) {
+        const angle = i * 2.4;
+        targetX = objective.x + Math.cos(angle)*19;
+        targetY = objective.y + Math.sin(angle)*19;
+      }
       let ux = (targetX - h.x) / 57, uy = (targetY - h.y) / 57;
       const seek = Math.max(1, Math.hypot(ux, uy));
       ux /= seek; uy /= seek;
@@ -2208,7 +2374,7 @@ const World = (() => {
         const dx = h.x - e.x, dy = h.y - e.y, d = Math.hypot(dx, dy);
         if (d >= radius) continue;
         const a = d < 0.01 ? side : dx / d, b = d < 0.01 ? 0 : dy / d;
-        const weight = 2.6 * (1 - d / radius);
+        const weight = (soul ? .75 : 2.6) * (1 - d / radius);
         ux += a * weight; uy += b * weight;
       }
       for (const z of g.zones) {
@@ -2221,7 +2387,7 @@ const World = (() => {
         uy += (d < 0.01 ? 0 : dy / d) * weight;
       }
       const norm = Math.max(1, Math.hypot(ux, uy));
-      const speed = h.speed * (gap(h, p) > 220 ? 1.2 : 0.96);
+      const speed = walkSpeed(h) * (gap(h, objective || p) > 220 ? 1.2 : 0.96);
       h.moving = Math.hypot(ux, uy) > 0.12;
       moveEntity(g, h, ux / norm, uy / norm, speed, dt);
     }
@@ -2338,6 +2504,7 @@ const World = (() => {
   function updateEvents(g, dt) {
     for (const ev of g.events) {
       ev.elapsed += dt;
+      if (ev.kind === 'extraction') continue;
       if (ev.kind === 'obelisk') {
         ev.progress = limit(1 - ev.enemy.hp / ev.enemy.maxHp, 0, 1);
         continue;
@@ -2345,11 +2512,19 @@ const World = (() => {
       let members = 0;
       for (const h of g.team) if (h.hp > 0 && gap(h, ev) <= ev.r) members++;
       ev.members = members;
-      ev.progress = Math.min(1, ev.progress + members * dt / 12);
+      if (ev.kind === 'escort') {
+        if (!members) continue;
+        const dx = ev.goalX - ev.x, dy = ev.goalY - ev.y;
+        const distance = Math.hypot(dx,dy);
+        const stride = Math.min(distance, 42*(1+.25*(members-1))*dt);
+        if (distance > 0) { ev.x += dx/distance*stride; ev.y += dy/distance*stride; }
+        ev.progress = 1 - (distance-stride)/Math.max(1,ev.routeLength);
+      } else ev.progress = Math.min(1, ev.progress + members * dt / 12);
       if (ev.progress >= 1) {
         ev.done = true;
+        if (ev.kind === 'escort') g.stats.escorts = (g.stats.escorts || 0) + 1;
         g.chests.push({ x: ev.x, y: ev.y, r: 18, seed: rand(0, tau), shownAt: g.time });
-        toast('净化完成 · 靠近宝箱领取奖励');
+        toast(ev.kind === 'escort' ? '护送完成 · 能量球已送达，宝箱可领取' : '净化完成 · 靠近宝箱领取奖励');
         Sound.play('level');
       }
     }
@@ -2391,16 +2566,32 @@ const World = (() => {
     if (collected) Sound.play('gem');
   }
 
-  function tick(g, dt) {
+  function postCombat(g, dt) {
+    updateRescue(g, dt);
+    const portal = g.events.find(ev => ev.kind === 'extraction');
+    if (!portal || g.extracted) return;
+    portal.members = g.team.filter(h => h.hp > 0 && gap(h,portal) <= portal.r).length;
+    portal.held = portal.members === g.team.length ? Math.min(20,portal.held+dt) : 0;
+    portal.progress = portal.held/20;
+    if (portal.held >= 20-1e-9) {
+      portal.progress = 1;
+      g.extracted = true;
+      Sound.play('level');
+    }
+  }
+
+  function tick(g, dt, deferCoop=false) {
     if(g.abyss)Abyss.tick(g,dt);
     if(g.combo.count && g.time>=g.combo.until)g.combo.count=0;
     spawnWaves(g, dt);
+    openExtraction(g);
     steerTeam(g, dt);
     moveEnemies(g, dt);
     updateEvents(g, dt);
     collectGems(g, dt);
+    if (!deferCoop) postCombat(g,dt);
   }
-  return { init, tick, kill, addXP, relicInfo: name => relics[name] || '' };
+  return { init, tick, postCombat, down, walkSpeed, rescueRadius, kill, addXP, relicInfo: name => relics[name] || '' };
 })();
 </script>
 <script>
@@ -2704,9 +2895,112 @@ const Art = (() => {
     for(let i=0;i<8;i++){const a=t*.16+i*TAU/8;star(c,Math.cos(a)*r,Math.sin(a)*r,3,'#b5ffe7')}
     c.restore();
   }
+  const inkGreen='#88f6d5', inkGold='#ffd493', inkSoul='#c8abff';
+  function arc(c,x,y,r,start,end,color,width) {
+    c.beginPath();c.arc(x,y,r,start,end);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+  }
+  function cartouche(c,x,y,text,color) {
+    c.save();c.font='600 11px "Microsoft YaHei UI",system-ui,sans-serif';
+    const w=c.measureText(text).width/2+10;
+    poly(c,[x-w+4,y-9,x+w-4,y-9,x+w,y-5,x+w,y+5,x+w-4,y+9,x-w+4,y+9,x-w,y+5,x-w,y-5],
+      '#171421ef',color+'ab',.9);
+    c.fillStyle='#fbf5ec';c.textAlign='center';c.textBaseline='middle';c.fillText(text,x,y+.5);c.restore();
+  }
+  function progressArc(c,r,progress,ink) {
+    arc(c,0,0,r,-Math.PI/2,Math.PI*1.5,'#171521bb',4.2);
+    if(progress>0)arc(c,0,0,r,-Math.PI/2,-Math.PI/2+Math.min(progress,1)*TAU,ink,3.5);
+  }
+  function rescueSeal(c,a,t) {
+    const r=(typeof World!=='undefined'&&World.rescueRadius)||64;
+    const p=palettes[archetype(a.kind)],progress=a.rescueProgress||0;
+    c.save();c.translate(a.x,a.y);
+    ellipse(c,0,0,r,r,'rgba(47,31,76,.34)');
+    sigil(c,0,0,r,r,inkSoul+'88',-.12*t);
+    progressArc(c,r-3,progress,inkGreen);
+    for(let i=0;i<4;i++){
+      const ang=i*Math.PI/2+Math.PI/4,x=Math.cos(ang)*(r-4),y=Math.sin(ang)*(r-4);
+      c.save();c.translate(x,y);c.rotate(ang);poly(c,[-2,0,2,-3,6,0,2,3],p.lite);c.restore();
+    }
+    c.restore();
+  }
+  function soul(c,a,t) {
+    const p=palettes[archetype(a.kind)];
+    c.save();c.translate(a.x,a.y);
+    ellipse(c,0,2,15,5,'#1d1726',p.hi+'aa',1);
+    c.save();c.translate(0,-14+Math.sin(t*3+a.id)*2);
+    halo(c,0,0,19,p.glow,.46);poly(c,[0,-12,9,0,0,13,-9,0],'#2d223e',p.hi,1.35);
+    line(c,[-3.6,0,3.6,0],p.lite,2.2);line(c,[0,-3.6,0,3.6],p.lite,2.2);
+    c.restore();
+    const people=a.rescuers||0;
+    cartouche(c,0,24,people?'救援 '+Math.round((a.rescueProgress||0)*100)+'% · '+people+'人':'待救援 · '+(a.id+1)+'号',people?inkGreen:inkSoul);
+    c.restore();
+  }
+  function extractionPortal(c,e,t,teamSize) {
+    const p=e.progress||0,r=e.r,ink=p>0?inkGreen:inkGold;
+    c.save();c.translate(e.x,e.y);
+    ellipse(c,0,0,r,r,'rgba(72,60,45,.18)');
+    sigil(c,0,0,r,r,ink+'9b',t*.055,true);
+    progressArc(c,r-3,p,inkGreen);
+    for(let i=0;i<8;i++){
+      const a=i*TAU/8,rim=r-10;
+      c.save();c.translate(Math.cos(a)*rim,Math.sin(a)*rim);c.rotate(a);
+      poly(c,[-2,0,2,-4,9,0,2,4],ink+'bd');c.restore();
+    }
+    ellipse(c,0,-3,28,9,'#1a1c25',ink+'80',1.2);
+    c.save();c.translate(0,-28);
+    const gradient=c.createRadialGradient(0,0,0,0,0,26);
+    gradient.addColorStop(0,'#141727');gradient.addColorStop(.64,'#30464d');gradient.addColorStop(1,'#62c8b9');
+    ellipse(c,0,0,15,26,gradient,ink,2);
+    ellipse(c,0,0,18.5,29,null,ink+'85',.9);
+    for(let j=0;j<3;j++){
+      const a=t*1.3+j*TAU/3;
+      c.beginPath();c.ellipse(0,0,9+j,16+j*1.2,0,a,a+2.2);c.strokeStyle=inkGreen+'a8';c.lineWidth=1;c.stroke();
+    }
+    star(c,0,-28,4.5,ink);
+    c.restore();
+    const hold=p>0?' · '+Math.min(20,p*20).toFixed(1)+'s':'';
+    cartouche(c,0,31,'撤离阵 '+(e.members||0)+'/'+teamSize+hold,ink);
+    c.restore();
+  }
+  function escortRoute(c,e,t,visible) {
+    if(!Number.isFinite(e.goalX)||!Number.isFinite(e.goalY))return;
+    const goal={x:e.goalX,y:e.goalY},dx=goal.x-e.x,dy=goal.y-e.y,d=Math.hypot(dx,dy);
+    c.save();
+    if(d>1 && (visible(e,100)||visible(goal,100))){
+      c.setLineDash([3,10]);c.lineDashOffset=-t*18;
+      line(c,[e.x,e.y,goal.x,goal.y],inkGreen+'70',1.6);c.setLineDash([]);
+      c.save();c.translate(e.x,e.y);c.rotate(Math.atan2(dy,dx));
+      const first=Math.min(e.r+10,d*.55);
+      for(let i=0;i<2 && first+i*13<d-20;i++)line(c,[first+i*13-4,-3,first+i*13,0,first+i*13-4,3],inkGreen,1.6);
+      c.restore();
+    }
+    if(visible(goal,66)){
+      sigil(c,goal.x,goal.y,25,13,inkGreen+'bd',t*.22);
+      c.save();c.translate(goal.x,goal.y);
+      poly(c,[0,-19,6,-11,0,-3,-6,-11],'#213d43',inkGreen,1.35);star(c,0,-11,2.7,inkGreen);
+      cartouche(c,0,24,'护送终点',inkGreen);c.restore();
+    }
+    c.restore();
+  }
+  function escortOrb(c,e,t) {
+    const r=e.r,p=e.progress||0,members=e.members||0;
+    c.save();c.translate(e.x,e.y);
+    ellipse(c,0,0,r,r,'rgba(67,135,125,.10)',inkGreen+'66',1);
+    c.save();c.setLineDash([5,8]);arc(c,0,0,r-5,t*.12,t*.12+TAU,inkGreen+'a0',1.3);c.restore();
+    ellipse(c,0,1,20,6,'#1b2629',inkGreen+'90',1);
+    const lift=-19+Math.sin(t*2.6)*2;
+    halo(c,0,lift,30,inkGreen,.46);
+    const gleam=c.createRadialGradient(-4,lift-6,1,1,lift,13);
+    gleam.addColorStop(0,'#fffbd7');gleam.addColorStop(.35,'#c7ffdf');gleam.addColorStop(.7,'#6dddc5');gleam.addColorStop(1,'#315764');
+    ellipse(c,0,lift,10.5,10.5,gleam,inkGreen,1.5);
+    c.save();c.translate(0,lift);c.rotate(t*.8);
+    ellipse(c,0,0,15,5,null,inkGold,1.2);star(c,14,0,2.6,inkGold);c.restore();
+    cartouche(c,0,23,'护送 '+Math.round(p*100)+'% · '+members+'人',inkGreen);
+    c.restore();
+  }
   function hero(c,a,t,localId) {
     const p=palettes[archetype(a.kind)],player=a.id===localId;
-    if(a.hp<=0){c.save();c.translate(a.x,a.y);ellipse(c,0,1,11,5,'#282331','#776884');glyph(c,0,-3,1.1,1,'#9f8fa8');c.restore();return}
+    if(a.hp<=0||a.downed){soul(c,a,t);return}
     const moving=!!a.moving;
     c.save();c.translate(a.x,a.y);
     if(player){
@@ -2835,6 +3129,148 @@ const Art = (() => {
     c.fillStyle=shade;c.fillRect(0,0,w,h);
     const topShade=c.createLinearGradient(0,0,0,ay*.85);topShade.addColorStop(0,'rgba(14,10,20,.73)');topShade.addColorStop(.55,'rgba(19,13,27,.43)');topShade.addColorStop(1,'rgba(12,9,18,0)');c.fillStyle=topShade;c.fillRect(0,0,w,ay*.85);
   }
+  const callouts=['','集合!','小心友伤!','救命!','漂亮!'];
+  const uiFont='600 12px "Microsoft YaHei UI",system-ui,sans-serif';
+  let hudCache=null;
+  function hudSpace(w,h) {
+    const now=performance.now();
+    if(hudCache && hudCache.w===w && hudCache.h===h && now-hudCache.at<150)return hudCache;
+    let top=0,bottom=h;
+    const blocks=[];
+    if(typeof document!=='undefined' && document.querySelectorAll){
+      for(const el of document.querySelectorAll('.topbar,.controls-bar,.hud-left-stack > *,.hud-center-stack > *,.hud-right-stack > *,.hud-build,.abilities,.xp-wrap,#touchPad,.touch-actions,#toast')){
+        const r=el.getBoundingClientRect();
+        if(!r.width||!r.height)continue;
+        if(el.matches('.topbar'))top=Math.max(top,r.bottom);
+        else if(el.matches('.controls-bar'))bottom=Math.min(bottom,r.top);
+        else blocks.push({x:r.left,y:r.top,w:r.width,h:r.height});
+      }
+    }
+    const pad=21;
+    return hudCache={at:now,w,h,top,bottom,blocks,left:pad,right:w-pad,upper:top+pad,lower:bottom-pad};
+  }
+  const bound=(n,min,max)=>Math.max(min,Math.min(max,n));
+  function overlapArea(a,b) {
+    return Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*
+      Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+  }
+  function chooseEdge(u,v,tx,ty,space,placed) {
+    const {left,right,upper,lower}=space;
+    const ox=bound(u,left+1,right-1),oy=bound(v,upper+1,lower-1);
+    const dx=tx-ox,dy=ty-oy;
+    const kx=dx>0?(right-ox)/dx:dx<0?(left-ox)/dx:Infinity;
+    const ky=dy>0?(lower-oy)/dy:dy<0?(upper-oy)/dy:Infinity;
+    const k=Math.min(kx,ky),x=ox+k*dx,y=oy+k*dy;
+    const vertical=kx<ky,inside=vertical?(dx>0?-1:1):(dy>0?-1:1);
+    let result=null,score=Infinity;
+    // Keep the true ray intersection whenever it is free. Shift along the rim or
+    // just inside a HUD panel when several directions fall on the same bearing.
+    for(let depth=0;depth<=162;depth+=18){
+      for(let distance=0;distance<=180;distance+=18){
+        const travel=depth*depth*1.15+distance*distance;
+        if(travel>=score)continue;
+        for(const shift of distance?[distance,-distance]:[0]){
+          const px=bound(x+(vertical?inside*depth:shift),left,right);
+          const py=bound(y+(vertical?shift:inside*depth),upper,lower);
+          const box={x:px-19,y:py-19,w:38,h:38};
+          let cost=travel;
+          for(const b of space.blocks)cost+=overlapArea(box,b)*1000;
+          for(const b of placed)cost+=overlapArea(box,b)*3000;
+          if(cost<score){result={x:px,y:py,angle:Math.atan2(ty-py,tx-px),box};score=cost;}
+          if(!cost)return result;
+        }
+      }
+    }
+    return result;
+  }
+  function edgeSeal(c,pos,style,t) {
+    const {ink,kind,id,down}=style;
+    c.save();c.translate(pos.x,pos.y);
+    c.save();c.rotate(pos.angle);
+    poly(c,[19,0,10,-5,10,5],'#1c1826',ink,1.1);
+    poly(c,[16,0,12,-2.4,12,2.4],ink);c.restore();
+    ellipse(c,0,0,12,12,'#1b1725f5',ink,1.45);
+    if(down){
+      arc(c,0,0,14,0,TAU,'rgba(255,190,194,'+(.33+Math.sin(t*5)*.18)+')',1.6);
+      line(c,[-4,0,4,0],'#ffe3e3',2.6);line(c,[0,-4,0,4],'#ffe3e3',2.6);
+    }else if(kind==='boss'){
+      poly(c,[-6,-4,-3,-1,0,-6,3,-1,6,-4,5,3,-5,3],ink);
+      line(c,[-4,5,4,5],ink,1.3);
+    }else if(kind==='exit'){
+      ellipse(c,-1,0,4.2,7,null,ink,1.2);line(c,[-1,0,6,0,3,-3],ink,1.6);
+    }else if(kind==='orb'){
+      ellipse(c,0,0,4.2,4.2,ink);c.rotate(-.4);ellipse(c,0,0,7.5,2.5,null,ink,1);
+    }else{
+      // A small wizard hood remains readable inside the class-colored seal.
+      poly(c,[-6,1,-4,-3,-1,-7,1,-3,4,-2,6,1],ink);
+      line(c,[-3,3,0,5,3,3],ink,1.35);
+    }
+    if(id!==undefined){
+      ellipse(c,-8,8,5,5,'#171420',ink,1);
+      c.fillStyle='#fff6e5';c.textAlign='center';c.textBaseline='middle';
+      c.font='700 8px ui-monospace,monospace';c.fillText(String(id+1),-8,8.5);
+    }
+    c.restore();
+  }
+  function bubble(c,a,anchor,space,placed,until) {
+    const text=callouts[a.callout],ink=palettes[archetype(a.kind)].hi;
+    c.save();c.font=uiFont;
+    const width=Math.ceil(c.measureText(text).width+22),height=23;
+    const sx=anchor.x,sy=anchor.y,edge=anchor.edge;
+    const above=edge?23:6,points=[[0,-above-height],[-width*.68,-above-height],[width*.68,-above-height],
+      [-width*.76,7],[width*.76,7],[0,-above-height-27],[0,edge?23:20]];
+    let best=null,score=Infinity;
+    for(let i=0;i<points.length;i++){
+      const [ox,oy]=points[i];
+      const x=bound(sx+ox-width/2,3,space.w-width-3),y=bound(sy+oy,space.top+3,space.bottom-height-3);
+      const b={x:x-2,y:y-2,w:width+4,h:height+4};
+      let cost=i*3;
+      for(const block of space.blocks)cost+=overlapArea(block,b)*10;
+      for(const block of placed)cost+=overlapArea(block,b)*20;
+      if(cost<score){score=cost;best={x,y,b};}
+      if(!cost)break;
+    }
+    const {x,y,b}=best;placed.push(b);
+    c.globalAlpha*=Math.min(1,until/.2);
+    const tailX=bound(sx,x+7,x+width-7),tailY=sy>y+height/2?y+height:y;
+    line(c,[tailX,tailY,sx,sy],ink+'bc',1.3);
+    poly(c,[x+4,y,x+width-4,y,x+width,y+4,x+width,y+height-4,x+width-4,y+height,x+4,y+height,x,y+height-4,x,y+4],
+      '#191623f5',ink,1.1);
+    poly(c,[x+5,y+height/2,x+8,y+height/2-3,x+11,y+height/2,x+8,y+height/2+3],ink);
+    c.textAlign='left';c.textBaseline='middle';c.fillStyle='#fff7e9';c.fillText(text,x+15,y+height/2+.5);c.restore();
+  }
+  function battleSignals(c,w,h,g,t,left,top,dx,dy) {
+    const self=g.team.find(a=>a.id===(g.selfId??0))||g.team[0];
+    const targets=[];
+    for(const a of g.team){
+      const down=a.downed||a.hp<=0;
+      targets.push({actor:a,entity:a,kind:'mage',id:a.id,ink:palettes[archetype(a.kind)].hi,down,rank:down?0:2});
+    }
+    for(const e of g.enemies||[])if(e.kind==='boss'&&e.hp>0)
+      targets.push({entity:e,kind:'boss',ink:'#ff9b8e',rank:1});
+    for(const e of g.events||[]){
+      if(e.kind==='extraction')targets.push({entity:e,kind:'exit',ink:inkGold,rank:3});
+      if(e.kind==='escort')targets.push({entity:e,kind:'orb',ink:inkGreen,rank:4});
+    }
+    const space=hudSpace(w,h);
+    if(space.lower<=space.upper+2||space.right<=space.left+2)return;
+    const placed=[],speech=[];
+    for(const entry of targets.sort((a,b)=>a.rank-b.rank)){
+      const {entity,actor,down}=entry;
+      const x=entity.x-left,y=entity.y-top;
+      const off=x<0||x>w||y<space.top||y>space.bottom;
+      let anchor=null;
+      if(off && entity!==self){
+        const pos=chooseEdge(self.x-left,self.y-top,x,y,space,placed);
+        if(!pos)continue;
+        placed.push(pos.box);edgeSeal(c,pos,entry,t);
+        anchor={x:pos.x,y:pos.y,edge:true};
+      }else if(!off)anchor={x:x+dx,y:y+dy-(down?34:59)};
+      if(anchor&&actor&&callouts[actor.callout]&&actor.calloutUntil>g.time)
+        speech.push({actor,anchor,until:actor.calloutUntil-g.time});
+    }
+    for(const s of speech)bubble(c,s.actor,s.anchor,space,placed,s.until);
+  }
   function render(c,w,h,g,clock) {
     if(!w||!h||!g)return;const t=Number.isFinite(clock)?clock:0;
     c.save();
@@ -2862,7 +3298,15 @@ const Art = (() => {
       }
     }
     const visible=(o,m=90)=>o.x>l-m&&o.x<l+w+m&&o.y>top-m&&o.y<top+h+m;
-    for(const e of g.events||[])if(e.kind==='ritual'&&visible(e,120))objective(c,e,t);
+    for(const e of g.events||[]){
+      if(e.kind==='ritual'&&visible(e,120))objective(c,e,t);
+      if(e.kind==='extraction'&&visible(e,e.r+60))extractionPortal(c,e,t,g.team.length);
+      if(e.kind==='escort'){
+        escortRoute(c,e,t,visible);
+        if(visible(e,e.r+60))escortOrb(c,e,t);
+      }
+    }
+    for(const a of g.team)if((a.downed||a.hp<=0)&&visible(a,85))rescueSeal(c,a,t);
     if(typeof Combat!=='undefined'&&Combat.ground)Combat.ground(c,g,t);
     for(const gemObj of g.gems||[])if(visible(gemObj,12))gem(c,gemObj.x,gemObj.y,gemObj.seed,t,gemObj.value);
     const subjects=[];
@@ -2883,6 +3327,7 @@ const Art = (() => {
     c.restore();
     const v=c.createRadialGradient(w*.5,h*.49,Math.min(w,h)*.3,w*.5,h*.49,Math.hypot(w,h)*.57);
     v.addColorStop(0,'rgba(8,6,16,0)');v.addColorStop(1,'rgba(8,6,16,.42)');c.fillStyle=v;c.fillRect(0,0,w,h);
+    battleSignals(c,w,h,g,t,l,top,dx,dy);
   }
   function emblem(c,x,y,type,size,t=0) {
     const k=archetype(type),p=palettes[k];c.save();c.translate(x,y);c.scale(size/40,size/40);
@@ -3369,6 +3814,195 @@ const CodexBook = (() => {
 })();
 </script>
 <script>
+const Talents = (() => {
+  const key='arcane-brigade.talents.v1';
+  const ids=['move','rescue','spell','resist'];
+  const names={move:'移动速度',rescue:'救援速度',spell:'初始法术等级',resist:'友伤抗性'};
+  const levels=()=>({move:0,rescue:0,spell:0,resist:0});
+  const blank=()=>({v:1,shards:0,levels:levels(),receipts:Object.create(null)});
+  const integer=n=>Number.isSafeInteger(n)&&n>=0?n:0;
+  const cost=rank=>(rank+1)*4;
+  const validRun=k=>typeof k==='string'&&k.length>0&&k.length<=160&&/^[a-zA-Z0-9_.:-]+$/.test(k);
+  let memory=blank(),writable=true,sessionOnly=false,queue=Promise.resolve(),lockDb;
+  let dialog=null,callbacks={},profileStamp='',rows=[];
+
+  function read() {
+    if(sessionOnly)return memory;
+    try {
+      const raw=localStorage.getItem(key);
+      if(raw===null){memory=blank();return memory;}
+      const data=JSON.parse(raw);
+      if(!data||data.v!==1||!data.levels||!data.receipts)throw new Error('Unknown talent save');
+      const state=blank();
+      state.shards=integer(data.shards);
+      for(const id of ids)state.levels[id]=Math.min(5,integer(data.levels[id]));
+      for(const [id,amount] of Object.entries(data.receipts)){
+        if(validRun(id))state.receipts[id]=integer(amount);
+      }
+      memory=state;
+    }catch{
+      writable=false;sessionOnly=true;
+    }
+    return memory;
+  }
+  function write(state) {
+    if(!sessionOnly){
+      try{localStorage.setItem(key,JSON.stringify(state));}
+      catch{writable=false;sessionOnly=true;}
+    }
+    memory=state;
+  }
+
+  // All writers acquire the same origin-scoped lock before reading and writing the save.
+  function openLockDb() {
+    if(!lockDb)lockDb=new Promise((resolve,reject)=>{
+      const request=indexedDB.open('arcane-brigade.talent-lock',1);
+      request.onupgradeneeded=()=>request.result.createObjectStore('writes');
+      request.onerror=()=>reject(request.error);
+      request.onblocked=()=>reject(new Error('Storage lock unavailable'));
+      request.onsuccess=()=>resolve(request.result);
+    });
+    return lockDb;
+  }
+  async function serialized(action) {
+    if(sessionOnly)return action();
+    let entered=false;
+    if(typeof navigator!=='undefined'&&navigator.locks){
+      try{
+        return await navigator.locks.request(key,()=>{entered=true;return action();});
+      }catch(error){if(entered)throw error;}
+    }
+    if(typeof indexedDB!=='undefined'){
+      try{
+        const db=await openLockDb();
+        return await new Promise((resolve,reject)=>{
+          const tx=db.transaction('writes','readwrite');
+          let outcome;
+          tx.onabort=()=>reject(tx.error||new Error('Transaction aborted'));
+          tx.onerror=()=>reject(tx.error);
+          tx.oncomplete=()=>resolve(outcome);
+          tx.objectStore('writes').get('wallet').onsuccess=()=>{
+            entered=true;
+            try{outcome=action();}catch(error){tx.abort();reject(error);}
+          };
+        });
+      }catch(error){if(entered)throw error;}
+    }
+    // Older browsers still serialize writes from this page and preserve the local save.
+    return action();
+  }
+  function mutate(action) {
+    const result=queue.then(()=>serialized(action));
+    queue=result.catch(()=>{});
+    return result;
+  }
+  function reward(g) {
+    const ticks=Math.floor(Math.max(0,Number(g.time)||0)/30);
+    const kills=Math.floor(integer(g.stats?.kills)/20);
+    const extracted=g.outcome==='extracted';
+    const completed=extracted||g.outcome==='wipe';
+    return ticks+kills+(completed?1:0)+(extracted?12:0);
+  }
+  function settle(g,id) {
+    if(!validRun(id))return Promise.reject(new Error('结算缺少有效的对局编号。'));
+    const earned=reward(g);
+    return mutate(()=>{
+      const state=read();
+      const duplicate=Object.hasOwn(state.receipts,id);
+      if(!duplicate){
+        state.receipts[id]=earned;
+        state.shards+=earned;
+        write(state);
+      }
+      refresh(state);
+      return {amount:state.receipts[id],balance:state.shards,duplicate,persistent:writable};
+    });
+  }
+  function purchase(id,expectedRank) {
+    return mutate(()=>{
+      const state=read(),rank=state.levels[id];
+      let reason='';
+      if(!ids.includes(id))reason='未知天赋。';
+      else if(expectedRank!==undefined&&rank!==expectedRank)reason='天赋等级已更新，请重新确认。';
+      else if(rank>=5)reason='该天赋已满级。';
+      else if(state.shards<cost(rank))reason='奥术碎片不足。';
+      if(!reason){
+        state.shards-=cost(rank);
+        state.levels[id]=rank+1;
+        write(state);
+      }
+      refresh(state);
+      return {ok:!reason,reason,level:state.levels[id],balance:state.shards,persistent:writable};
+    });
+  }
+  const profile=()=>({...read().levels});
+  const balance=()=>read().shards;
+
+  function refresh(state=read()) {
+    if(!dialog)return;
+    const stamp=ids.map(id=>state.levels[id]).join(',');
+    if(stamp!==profileStamp){
+      const changed=profileStamp!=='';
+      profileStamp=stamp;
+      if(changed)callbacks.onChange?.({...state.levels});
+    }
+    if(!dialog.open)return;
+    document.getElementById('talentShards').textContent=state.shards.toLocaleString();
+    for(const row of rows){
+      const id=row.dataset.track,rank=state.levels[id];
+      row.querySelector('.talent-level').textContent=rank+' / 5';
+      row.querySelectorAll('.talent-meter i').forEach((pip,index)=>pip.classList.toggle('on',index<rank));
+      const button=row.querySelector('button');
+      const price=cost(rank);
+      button.dataset.rank=rank;
+      button.textContent=rank===5?'已满级':state.shards<price?'还需 '+(price-state.shards)+' 碎片':'升级 · '+price+' 碎片';
+      button.disabled=rank===5||state.shards<price;
+      button.setAttribute('aria-label',names[id]+'，当前 '+rank+' 级，'+(rank===5?'已满级':'升至 '+(rank+1)+' 级需 '+price+' 枚碎片'));
+    }
+    if(!writable)document.getElementById('talentFeedback').textContent='此浏览器无法保存天赋，当前更改仅在此页面生效。';
+  }
+  function close(){if(dialog?.open)dialog.close();}
+  function open(){
+    if(!dialog||dialog.open)return;
+    document.getElementById('talentFeedback').textContent='';
+    dialog.showModal();
+    refresh();
+  }
+  function init(options={}) {
+    if(dialog)return;
+    callbacks=options;
+    dialog=document.getElementById('talentsDialog');
+    rows=Array.from(dialog.querySelectorAll('[data-track]'));
+    for(const row of rows){
+      const meter=row.querySelector('.talent-meter');
+      for(let i=0;i<5;i++)meter.append(document.createElement('i'));
+      const button=row.querySelector('button');
+      button.addEventListener('click',async()=>{
+        const expected=Number(button.dataset.rank);
+        button.disabled=true;
+        try{
+          const result=await purchase(row.dataset.track,expected);
+          if(writable)document.getElementById('talentFeedback').textContent=result.ok
+            ?names[row.dataset.track]+'已升至 '+result.level+' 级。':result.reason;
+        }catch{
+          refresh();document.getElementById('talentFeedback').textContent='本次升级未获确认，请核对碎片余额和等级。';
+        }
+      });
+    }
+    document.getElementById('talentsBtn').addEventListener('click',open);
+    document.getElementById('talentsClose').addEventListener('click',close);
+    dialog.addEventListener('click',e=>{
+      if(e.target!==dialog)return;
+      const r=dialog.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
+    });
+    window.addEventListener('storage',e=>{if(e.key===key||e.key===null)refresh();});
+    refresh();
+  }
+  return {init,profile,balance,settle,purchase,close,open,isOpen:()=>Boolean(dialog?.open)};
+})();
+</script>
+<script>
 const Sim = (() => {
   const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
   const paletteIds = ['missile','lightning','meteor','ice','laser','nova'];
@@ -3409,8 +4043,9 @@ const Sim = (() => {
     a.moving=a.hp>0 && (move.x!==0 || move.y!==0);
     if(a.moving) {
       a.lastMove=move;
-      a.x=clamp(a.x+a.speed*move.x*dt,22,g.w-22);
-      a.y=clamp(a.y+a.speed*move.y*dt,22,g.h-22);
+      const speed=World.walkSpeed(a);
+      a.x=clamp(a.x+speed*move.x*dt,22,g.w-22);
+      a.y=clamp(a.y+speed*move.y*dt,22,g.h-22);
     }
     a.auto=input?.auto!==false;
     if(Number.isFinite(input?.aimX) && Number.isFinite(input?.aimY))
@@ -3464,7 +4099,7 @@ const Sim = (() => {
     return true;
   }
   function wiped(g) {
-    return g.online ? !g.team.some(a=>a.hp>0) : g.team[0].hp<=0;
+    return !g.team.some(a=>a.hp>0);
   }
   return {setHuman,control,blink,ultimate,wiped};
 })();
@@ -3475,25 +4110,26 @@ const Sim = (() => {
 const Snapshots = (() => {
   const kinds = ['shade','skitter','brute','wisp','boss','obelisk','fire','storm','arcane',
     'meteor','lightning','nova','enemy','abyssMeteor','overload','missile','shard',
-    'hostile','ash','ring','bolt','laser','ritual','blackhole','superconduct','overloadBurst'];
+    'hostile','ash','ring','bolt','laser','ritual','blackhole','superconduct','overloadBurst','extraction','escort'];
   const spellIds = ['missile','lightning','meteor','ice','laser'];
   const paletteIds = [...spellIds,'nova'];
   const enchantIds = ['multi','burn','cold','giant','split'];
+  const talentIds = ['move','rescue','spell','resist'];
   const reactionIds = ['superconduct','blackhole','overload'];
   const relicNames = ['余烬之心','霜月棱镜','风暴羽印'];
   const modes = ['game','level','pause','over','menu'];
   const affixes = ['frenzy','meteor','siphon'];
-  const stats = ['damage','friendly','kills','bosses','friendlyHits','reactions'];
+  const stats = ['damage','friendly','kills','bosses','friendlyHits','reactions','rescues','escorts'];
   const soundNames = ['missile','lightning','meteor','ice','laser','level','hit','gem',
     'blink','select','boss','chest','defeat','nova','start','superconduct','blackhole','overload'];
 
   const schemas = {
-    team: 'x y kind hp maxHp facing moving human invuln reviveLeft dashCooldown ultCooldown auto palette spells lastMove aim downed',
+    team: 'x y kind hp maxHp facing moving human invuln reviveLeft dashCooldown ultCooldown auto palette spells lastMove aim downed talents rescueProgress rescuers callout calloutUntil',
     enemies: 'x y kind hp maxHp r facing seed phase hitFlash slow stunUntil',
     shots: 'x y vx vy r color kind hostile',
     gems: 'x y value seed',
     zones: 'x y r kind delay totalDelay color warningColor hostile seed',
-    events: 'x y r kind progress members',
+    events: 'x y r kind progress members goalX goalY',
     chests: 'x y r boss',
     scorches: 'x y r kind life seed color',
     beamFx: 'x y kind color life maxLife ex ey width r seed',
@@ -3509,11 +4145,11 @@ const Snapshots = (() => {
     chests:1200,scorches:120,beamFx:160,fx:100,texts:90,blinks:90,fields:200};
   const bools = new Set(['moving','human','auto','downed','big','boss','hostile']);
   const ms = new Set(['start','duration','life','maxLife','totalDelay','delay','dashCooldown',
-    'ultCooldown','reviveLeft','invuln','stunUntil','slow','hitFlash']);
-  const geometries = new Set(['r','width','x','y','ex','ey','toX','toY']);
+    'ultCooldown','reviveLeft','invuln','stunUntil','slow','hitFlash','calloutUntil']);
+  const geometries = new Set(['r','width','x','y','ex','ey','toX','toY','goalX','goalY']);
   const stringColors = new Set(['color','warningColor']);
-  const movingGroups = new Set(['team','enemies','shots','gems','fx','texts']);
-  const blendFields = {team:['facing','dashCooldown','ultCooldown','reviveLeft','invuln'],
+  const movingGroups = new Set(['team','enemies','shots','gems','fx','texts','events']);
+  const blendFields = {team:['facing','dashCooldown','ultCooldown','reviveLeft','invuln','rescueProgress'],
     enemies:['facing','hitFlash'],zones:['delay'],fx:['life'],texts:['life'],
     scorches:['life'],beamFx:['life'],events:['progress'],blinks:['life']};
   const worlds = new WeakMap();
@@ -3560,7 +4196,8 @@ const Snapshots = (() => {
     if(stringColors.has(field))return colors.add(v);
     if(field==='kind')return kinds.indexOf(v)+1;
     if(field==='facing'||field==='seed')return int(v,100);
-    if(field==='progress')return int(v,1000);
+    if(field==='progress'||field==='rescueProgress')return int(v,1000);
+    if(field==='talents')return v?compact(talentIds.map(k=>Math.min(5,positiveInt(v[k])))) : 0;
     if(field==='spells')return buildRows(v);
     if(field==='text')return strip(String(v??''),40);
     if(field==='palette')return v?paletteIds.map(k=>colors.add(v[k])):0;
@@ -3576,7 +4213,8 @@ const Snapshots = (() => {
     if(stringColors.has(field))return colors[positiveInt(v)];
     if(field==='kind')return kinds[int(v)-1]||'shade';
     if(field==='facing'||field==='seed')return int(v)/100;
-    if(field==='progress')return int(v)/1000;
+    if(field==='progress'||field==='rescueProgress')return Math.max(0,Math.min(1,int(v)/1000));
+    if(field==='talents')return Object.fromEntries(talentIds.map((k,i)=>[k,Math.min(5,positiveInt(v?.[i]))]));
     if(field==='spells')return readBuild(v);
     if(field==='text')return strip(v,40);
     if(field==='palette'){
@@ -3624,7 +4262,8 @@ const Snapshots = (() => {
     const relics=[0,0,0];
     for(const name of g.relics||[]){const i=relicNames.indexOf(name);if(i>=0)relics[i]++;}
     const audio=(g.netAudio||[]).slice(-20).filter(e=>g.time-e.time<.8);
-    return {v:1,run:g.runId??writer.run,seq:++writer.seq,t:int(g.time,1000),mode:g.mode,
+    return {v:2,run:g.runId??writer.run,seq:++writer.seq,t:int(g.time,1000),mode:g.mode,
+      key:g.rewardKey||'',end:g.outcome||'',extracted:g.extracted?1:0,
       dim:[int(g.w),int(g.h)],xp:[g.level,int(g.xp),g.need],variant:g.variant==='abyss'?1:0,
       ff:int(g.ff,1000),shake:int(g.shake,10),dash:int(g.dashCooldown,1000),base:positiveInt(g.startBest),
       combo:[positiveInt(g.combo?.count),int(g.combo?.until,1000)],
@@ -3636,11 +4275,13 @@ const Snapshots = (() => {
       rows,colors:colorTable};
   }
   function read(p,arrival) {
-    if(p?.v!==1||!Number.isSafeInteger(p.seq)||!Number.isSafeInteger(p.run)||!Number.isFinite(p.t)||
+    if(p?.v!==2||!Number.isSafeInteger(p.seq)||!Number.isSafeInteger(p.run)||!Number.isFinite(p.t)||
        !modes.includes(p.mode)||!Array.isArray(p.colors)||p.colors.length>256||!p.rows||
        !Array.isArray(p.xp)||!Array.isArray(p.stats)||!Array.isArray(p.dim))return null;
     const colors=[undefined,...p.colors.map(colorString)];
     const g={online:true,mode:p.mode,runId:p.run,time:p.t/1000,variant:p.variant?'abyss':'classic',
+      rewardKey:typeof p.key==='string'&&/^[a-z0-9_-]{1,100}$/i.test(p.key)?p.key:'',
+      outcome:['extracted','wipe','retired'].includes(p.end)?p.end:'',extracted:p.extracted===1,
       w:Math.max(1,int(p.dim[0])),h:Math.max(1,int(p.dim[1])),level:Math.max(1,int(p.xp[0])),
       xp:int(p.xp[1]),need:Math.max(1,int(p.xp[2])),ff:int(p.ff)/1000,shake:int(p.shake)/10,
       stats:Object.fromEntries(stats.map((k,i)=>[k,positiveInt(p.stats[i])])),
@@ -3740,15 +4381,44 @@ const Snapshots = (() => {
 </script>
 <script>
 const Net = (() => {
-  const cdn='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-  const label='arcane-coop-v1', version=1;
-  const hostMessages=new Set(['run','start','level','pause','resume','end','lobby','sync','waiting','pickAck','pickState']);
+  const cdns=[
+    'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+    'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'
+  ];
+  const stageTimeout=15000, maxAttempts=3;
+  const stunUrls=['stun:stun.miwifi.com:3478','stun:stun.qq.com:3478',
+    'stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302'];
+  const openRelayUrls=['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443',
+    'turn:openrelay.metered.ca:443?transport=tcp','turns:openrelay.metered.ca:443?transport=tcp'];
+  let customRelay=null;
+  function configureRelay(value){
+    if(room)throw new Error('请在创建或加入房间之前设置 TURN。');
+    if(!value){customRelay=null;return;}
+    const url=String(value.url||'').trim(),username=String(value.username||'').trim();
+    const credential=String(value.credential||'');
+    const match=/^(turns?):([a-z\d.-]+|\[[\da-f:]+\])(?::(\d{1,5}))?(?:\?transport=(udp|tcp))?$/i.exec(url);
+    if(!match||(match[3]&&(+match[3]<1||+match[3]>65535)))throw new Error('请填写有效的 turn: 或 turns: 服务器地址。');
+    if(!username||!credential)throw new Error('还需填写 TURN 用户名和密码。');
+    customRelay={urls:url,username,credential};
+  }
+  function peerOptions(){
+    const iceServers=customRelay?[{...customRelay}]:[];
+    iceServers.push(...stunUrls.map(urls=>({urls})));
+    // Keep the TURN routes shipped by PeerJS 1.5.4 when overriding its RTC configuration.
+    iceServers.push({urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],
+      username:'peerjs',credential:'peerjsp'});
+    // Metered documents these public demo settings; a provisioned relay can be set above.
+    iceServers.push({urls:[...openRelayUrls],username:'openrelayproject',credential:'openrelayproject'});
+    return {secure:true,debug:2,config:{iceServers,iceTransportPolicy:'all',sdpSemantics:'unified-plan'}};
+  }
+  const label='arcane-coop-v1', version=2;
+  const hostMessages=new Set(['run','start','level','pause','resume','end','lobby','sync','waiting','pickAck','pickState','callout']);
   const classes=new Set(['fire','storm','arcane']);
   const spells=['missile','lightning','meteor','ice','laser','nova'];
   const now=()=>performance.now();
   const integer=n=>Number.isInteger(n)&&n>=0&&n<=0x7fffffff;
   const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
-  let room=null, loadPromise=null, lastError='', hooks={};
+  let room=null,loadPromise=null,loadingSource='',lastError='',hooks={};
 
   function profileOf(raw) {
     if(!object(raw)||!classes.has(raw.kind))return null;
@@ -3757,36 +4427,51 @@ const Net = (() => {
       const c=raw.palette?.[id];
       if(typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c))palette[id]=c.toLowerCase();
     }
-    return {kind:raw.kind,palette};
+    const talents={};
+    for(const key of ['move','rescue','spell','resist']){
+      const value=raw.talents?.[key];
+      talents[key]=Number.isInteger(value)?Math.max(0,Math.min(5,value)):0;
+    }
+    return {kind:raw.kind,palette,talents};
   }
   function hudInfo() {
-    if(!room)return {role:'solo',status:'idle',code:'',self:0,players:[],ping:null,error:lastError};
+    if(!room)return {role:'solo',status:'idle',code:'',self:0,players:[],ping:null,error:lastError,diagnostic:lastError};
     const s=room;
     const players=[...s.players.entries()].sort((a,b)=>a[0]-b[0]).map(([slot,p])=>
-      ({slot,kind:p.kind,palette:{...p.palette},ping:p.ping??null}));
+      ({slot,kind:p.kind,palette:{...p.palette},talents:{...p.talents},ping:p.ping??null}));
     const samples=[...s.links.values()].filter(l=>l.ready&&l.rtt!==null).map(l=>l.rtt);
     const ping=samples.length?Math.round(samples.reduce((sum,n)=>sum+n,0)/samples.length):null;
-    return {role:s.role,status:s.status,code:s.code,self:s.self,players,ping,error:s.warning};
+    return {role:s.role,status:s.status,code:s.code,self:s.self,players,ping,error:s.warning,diagnostic:s.diagnostic};
   }
   function notifyRoom(){hooks.onRoom?.(hudInfo());}
+  function diagnose(s,text){
+    if(s!==room||s.diagnostic===text)return;
+    s.diagnostic=text;notifyRoom();
+  }
 
   function loadPeer() {
     if(typeof window.Peer==='function')return Promise.resolve(window.Peer);
     if(loadPromise)return loadPromise;
     loadPromise=new Promise((resolve,reject)=>{
-      const script=document.createElement('script');
-      const fail=()=>{
-        clearTimeout(timeout);script.onload=script.onerror=null;script.remove();
-        reject(new Error('PeerJS 加载失败，请检查网络后重试。'));
-      };
-      const timeout=setTimeout(fail,12000);
-      script.async=true;script.src=cdn;
-      script.onload=()=>{
-        if(typeof window.Peer!=='function'){fail();return;}
-        clearTimeout(timeout);script.onload=script.onerror=null;resolve(window.Peer);
-      };
-      script.onerror=fail;
-      document.head.append(script);
+      function request(index){
+        const script=document.createElement('script');
+        loadingSource=index?'jsDelivr 未就绪，已切换至 unpkg':'正在从 jsDelivr 加载联机组件';
+        if(room?.status==='connecting')diagnose(room,loadingSource);
+        let finished=false;
+        const finish=ok=>{
+          if(finished)return;
+          finished=true;clearTimeout(timer);script.onload=script.onerror=null;
+          if(ok&&typeof window.Peer==='function'){loadingSource='';resolve(window.Peer);return;}
+          script.remove();
+          if(index+1<cdns.length){request(index+1);return;}
+          loadingSource='';reject(new Error('[cdn-load] 两个 CDN 均未能加载 PeerJS，请检查网络后重试。'));
+        };
+        const timer=setTimeout(()=>finish(false),index===0?4000:10000);
+        script.async=true;script.src=cdns[index];
+        script.onload=()=>finish(true);script.onerror=()=>finish(false);
+        document.head.append(script);
+      }
+      request(0);
     }).catch(err=>{loadPromise=null;throw err;});
     return loadPromise;
   }
@@ -3795,11 +4480,14 @@ const Net = (() => {
     const bytes=crypto.getRandomValues(new Uint8Array(5));
     return 'arcane-'+Array.from(bytes,n=>alphabet[n%alphabet.length]).join('');
   }
+  function randomHex(length){
+    return Array.from(crypto.getRandomValues(new Uint8Array(length)),v=>v.toString(16).padStart(2,'0')).join('');
+  }
   function settle(s,ok) {if(s.resolve){s.resolve(ok);s.resolve=null;}}
   function detach(s,reason='') {
     if(s!==room || !s)return;
     room=null;lastError=reason;
-    clearTimeout(s.openTimeout);clearTimeout(s.reconnect);
+    clearTimeout(s.openTimeout);clearTimeout(s.reconnect);clearTimeout(s.retryTimer);
     for(const timer of s.timers)clearInterval(timer);
     for(const link of s.links.values()){
       clearTimeout(link.deadline);
@@ -3818,7 +4506,7 @@ const Net = (() => {
     try{c.send(packet);return true;}catch{return false;}
   }
   function active(s,link){return room===s&&s.links.get(link.conn)===link;}
-  function roster(s){return [...s.players].map(([slot,p])=>({slot,kind:p.kind,palette:p.palette,ping:p.ping??null}));}
+  function roster(s){return [...s.players].map(([slot,p])=>({slot,kind:p.kind,palette:p.palette,talents:p.talents,ping:p.ping??null}));}
   function sendRoster(s) {
     const packet={t:'roster',players:roster(s)};
     for(const link of s.links.values())if(link.ready)write(link,packet);
@@ -3835,16 +4523,23 @@ const Net = (() => {
     if(!seats.has(0)||!seats.has(s.self))return false;
     s.players=seats;return true;
   }
-  function drop(s,link,reason) {
-    if(!active(s,link))return;
+  function releaseLink(s,link) {
     clearTimeout(link.deadline);s.links.delete(link.conn);
     try{link.conn.close();}catch{}
+  }
+  function drop(s,link,reason,retry=false) {
+    if(!active(s,link))return;
+    if(retry&&s.role==='client'&&s.status==='connecting'){
+      retryAttempt(s,reason);return;
+    }
+    releaseLink(s,link);
     if(s.role==='client'){detach(s,reason||'与房主的连接已断开。');return;}
     if(link.slot!==null && link.ready){
       s.players.delete(link.slot);
       // Release the old seat before notifying the simulation so late messages are ignored.
       hooks.onLeave?.(link.slot);if(room===s)sendRoster(s);
     }
+    if(!link.denied)diagnose(s,reason||'2. 信令已就绪（ID: '+s.code+'），等待好友加入。');
   }
   function reject(s,link,message) {
     if(link.denied)return;
@@ -3868,13 +4563,28 @@ const Net = (() => {
       if(s.role==='host'&&msg.t==='hello'){
         const profile=profileOf(msg.profile);
         if(msg.v!==version||!profile){reject(s,link,'联机版本不一致，请使用同一版游戏。');return;}
-        const slot=[1,2,3].find(i=>!s.players.has(i));
+        // A welcome can get lost after the host has assigned a seat. Tie all attempts made
+        // by one Join click to an unadvertised nonce so they can only claim one seat.
+        const ticket=typeof msg.ticket==='string'&&/^[a-f0-9]{32}$/.test(msg.ticket)&&
+          Number.isInteger(msg.attempt)&&msg.attempt>=1&&msg.attempt<=maxAttempts?msg.ticket:null;
+        let prior;
+        if(ticket){
+          for(const [key,entry] of s.admissions)if(entry.until<=clock)s.admissions.delete(key);
+          if((s.admissions.get(ticket)?.attempt||0)>=msg.attempt){
+            reject(s,link,'本次连接已失效。');return;
+          }
+          prior=[...s.links.values()].find(l=>l.ready&&l.ticket===ticket);
+        }
+        const slot=prior?.slot??[1,2,3].find(i=>!s.players.has(i));
         if(slot===undefined){reject(s,link,'房间已满，四个席位均已有人。');return;}
-        link.slot=slot;link.ready=true;s.players.set(slot,profile);
+        if(prior)releaseLink(s,prior);
+        if(ticket)s.admissions.set(ticket,{attempt:msg.attempt,until:clock+90000});
+        link.ticket=ticket;link.slot=slot;link.ready=true;s.players.set(slot,profile);
         clearTimeout(link.deadline);link.lastRx=clock;
         link.remoteHidden=msg.away===true;
         write(link,{t:'welcome',v:version,slot,away:document.hidden,players:roster(s)});
         sendRoster(s);
+        diagnose(s,'4. 玩家 '+(slot+1)+' 已连接 · '+s.players.size+'/4 人。');
         if(active(s,link))hooks.onJoin?.(slot,profile);
       } else if(s.role==='client'&&msg.t==='welcome'){
         if(msg.v!==version||!integer(msg.slot)||msg.slot<1||msg.slot>3){drop(s,link,'联机版本不兼容。');return;}
@@ -3882,7 +4592,9 @@ const Net = (() => {
         if(!acceptRoster(s,msg.players)){drop(s,link,'房间信息不完整，请重新加入。');return;}
         clearTimeout(link.deadline);clearTimeout(s.openTimeout);
         link.slot=0;link.ready=true;link.lastRx=clock;link.remoteHidden=msg.away===true;s.status='ready';
+        s.readyDiagnostic='4. 已连接房主（'+s.code+'）';s.diagnostic=s.readyDiagnostic;
         settle(s,true);notifyRoom();
+        showRoute(s,link);
       } else if(s.role==='client'&&msg.t==='reject'){
         const allowed=['房间已满，四个席位均已有人。','联机版本不一致，请使用同一版游戏。'];
         drop(s,link,allowed.includes(msg.reason)?msg.reason:'房主未接受此次连接。');
@@ -3911,6 +4623,12 @@ const Net = (() => {
       } else if(msg.t==='command'&&msg.kind==='pick'&&object(msg.data)){
         const {run,round,choice}=msg.data;
         if(integer(run)&&integer(round)&&integer(choice)&&choice<3)hooks.onMessage?.('pick',{run,round,choice},link.slot);
+      } else if(msg.t==='command'&&msg.kind==='callout'&&object(msg.data)){
+        const {run,id,seq}=msg.data;
+        if(integer(run)&&integer(id)&&id>=1&&id<=4&&integer(seq)&&seq>link.lastCallout){
+          link.lastCallout=seq;
+          hooks.onMessage?.('callout',{run,id},link.slot);
+        }
       } else if(msg.t==='bye'){drop(s,link,'');}
       return;
     }
@@ -3924,21 +4642,61 @@ const Net = (() => {
       hooks.onMessage?.(msg.kind,msg.data??{},0);
     } else if(msg.t==='bye'){drop(s,link,'房主已关闭房间。');}
   }
+  async function showRoute(s,link){
+    const pc=link.conn.peerConnection;
+    if(!pc?.getStats)return;
+    try{
+      const stats=await pc.getStats();
+      if(!active(s,link)||!link.ready||s.warning)return;
+      let selected;
+      for(const report of stats.values()){
+        if(report.type==='transport'&&report.selectedCandidatePairId){selected=stats.get(report.selectedCandidatePairId);break;}
+        if(report.type==='candidate-pair'&&report.nominated&&report.state==='succeeded')selected=report;
+      }
+      if(!selected)return;
+      const local=stats.get(selected.localCandidateId),remote=stats.get(selected.remoteCandidateId);
+      if(!local?.candidateType||!remote?.candidateType)return;
+      const relay=local.candidateType==='relay'||remote.candidateType==='relay';
+      s.readyDiagnostic='4. 已连接房主（'+s.code+'） · '+(relay?'TURN 中继':'直接连接');
+      diagnose(s,s.readyDiagnostic);
+    }catch{}
+  }
   function attach(s,c) {
     if(!c||room!==s)return;
     if((s.role==='host'&&(s.links.size>=8||[...s.links.values()].some(l=>l.conn.peer===c.peer)))||
       (c.label&&c.label!==label)){try{c.close();}catch{}return;}
-    const link={conn:c,ready:false,denied:false,slot:null,lastRx:now(),lastInput:-1,remoteHidden:false,
+    const link={conn:c,ready:false,denied:false,slot:null,lastRx:now(),lastInput:-1,lastCallout:-1,remoteHidden:false,
       windowStart:now(),packets:0,rtt:null,pings:new Map(),pingSeq:0,deadline:null};
     s.links.set(c,link);
-    link.deadline=setTimeout(()=>drop(s,link,'连接超时，请检查房间号和网络后重试。'),14000);
+    const connectionStep='3. 正在进行 ICE 网络穿透（本机 ID: '+s.peerId+'）';
+    if(s.role==='host')diagnose(s,'3. 收到入房请求，正在进行 ICE 网络穿透。');
+    link.deadline=setTimeout(()=>{
+      const reason=c.open?'[handshake-timeout] 数据通道已打开，15 秒内未收到入房确认。':
+        '[ice-timeout] ICE 网络穿透 15 秒超时。'+(link.iceError?' 最近候选错误 '+link.iceError+'。':'');
+      drop(s,link,reason,true);
+    },stageTimeout);
+    c.peerConnection?.addEventListener?.('icecandidateerror',e=>{
+      if(!active(s,link)||link.ready||!Number.isInteger(e.errorCode))return;
+      link.iceError=String(e.errorCode);
+      if(s.role==='client')diagnose(s,connectionStep+' · 候选错误 '+e.errorCode+'，继续尝试其他线路。');
+    });
     const open=()=>{
-      if(!active(s,link))return;
-      if(s.role==='client')write(link,{t:'hello',v:version,away:document.hidden,profile:s.own});
+      if(!active(s,link)||link.openHandled)return;
+      link.openHandled=true;
+      if(s.role==='client'){
+        diagnose(s,'3. 数据通道已打开，正在等待房主确认席位。');
+        if(!write(link,{t:'hello',v:version,away:document.hidden,profile:s.own,ticket:s.ticket,attempt:s.attempt}))
+          drop(s,link,'[data-channel] 发送入房请求失败。',true);
+      }
     };
     c.on('data',msg=>receive(s,link,msg));
-    c.on('close',()=>drop(s,link,'与对方的连接已断开。'));
-    c.on('error',()=>drop(s,link,'数据通道连接失败，请重新加入。'));
+    c.on('close',()=>drop(s,link,'[connection-closed] 与对方的数据通道已断开。',true));
+    c.on('error',e=>drop(s,link,errorDetail(e,'webrtc'),true));
+    c.on('iceStateChanged',state=>{
+      if(!active(s,link)||link.ready||s.role!=='client')return;
+      if(state==='failed'){drop(s,link,'[webrtc] ICE 网络穿透失败。',true);return;}
+      if(!link.openHandled&&state==='checking')diagnose(s,connectionStep+' · 正在检查直连与中继候选。');
+    });
     if(c.open)open();else c.on('open',open);
   }
   function clocks(s) {
@@ -3972,35 +4730,98 @@ const Net = (() => {
       },1000/20);
     }
   }
-  function tryReconnect(s,p) {
-    if(room!==s||p!==s.peer||s.status!=='ready'||s.reconnect)return;
-    s.warning='信令连接暂时中断，正在重连。';
-    notifyRoom();
+  function errorDetail(error,fallback='network'){
+    const type=typeof error?.type==='string'&&/^[\w-]{1,48}$/.test(error.type)?error.type:fallback;
+    const messages={
+      'peer-unavailable':'未找到该房间，请核对房间号并确认房主在线。',
+      network:'信令网络中断。',disconnected:'已与信令服务器断开。',
+      'socket-error':'信令 WebSocket 出错。','socket-closed':'信令 WebSocket 已关闭。',
+      'server-error':'信令服务器返回错误。',webrtc:'WebRTC 网络穿透或协商失败。',
+      'negotiation-failed':'ICE 协商失败。','connection-closed':'数据通道已关闭。',
+      'browser-incompatible':'当前浏览器不支持 WebRTC 数据通道。','invalid-id':'信令 ID 无效。',
+      'unavailable-id':'信令 ID 已占用。','invalid-key':'信令服务密钥无效。',
+      'ssl-unavailable':'无法建立安全信令连接。'
+    };
+    return '['+type+'] '+(messages[type]||'联机组件报告连接错误。');
+  }
+  function tryReconnect(s,p,reason){
+    if(room!==s||p!==s.peer||s.status!=='ready')return;
+    if(reason||!s.warning)s.warning=reason||'[disconnected] 信令连接中断。';
+    diagnose(s,s.warning+' 正在恢复信令，现有数据通道继续运行。');
+    if(s.reconnect)return;
     s.reconnect=setTimeout(()=>{
       s.reconnect=null;
-      if(room!==s||p!==s.peer||p.destroyed||!p.disconnected)return;
-      try{p.reconnect();}catch{}
-      if(room===s&&p.disconnected)tryReconnect(s,p);
-    },2500);
+      if(room!==s||p!==s.peer||p.destroyed)return;
+      if(p.open&&!p.disconnected){s.warning='';diagnose(s,s.readyDiagnostic);return;}
+      try{if(p.disconnected)p.reconnect();}catch{}
+      if(room!==s||p!==s.peer||p.open)return;
+      s.reconnect=setTimeout(()=>{
+        s.reconnect=null;
+        if(room!==s||p!==s.peer||p.open||p.destroyed)return;
+        try{if(!p.disconnected)p.disconnect();}catch{}
+        tryReconnect(s,p);
+      },stageTimeout);
+    },1800);
+  }
+  function retireAttempt(s){
+    const p=s.peer;
+    s.peer=null;
+    clearTimeout(s.openTimeout);clearTimeout(s.reconnect);
+    s.openTimeout=null;s.reconnect=null;
+    for(const link of s.links.values())releaseLink(s,link);
+    try{p?.destroy();}catch{}
+  }
+  function retryAttempt(s,reason){
+    if(room!==s||s.status!=='connecting'||s.retryTimer)return;
+    if(s.attempt>=maxAttempts){
+      const hint=/ice-timeout|webrtc|negotiation-failed/.test(reason)?' 可在大厅设置有效的 TURN 中继后再试。':' 请检查网络后重新连接。';
+      detach(s,reason+' 已尝试 '+maxAttempts+' 次。'+hint);return;
+    }
+    retireAttempt(s);
+    s.attempt++;s.lastFailure=reason;
+    diagnose(s,reason+' 自动重试 '+(s.attempt-1)+'/'+(maxAttempts-1)+'。');
+    s.retryTimer=setTimeout(()=>{
+      s.retryTimer=null;
+      if(room===s)startPeer(s,s.Peer);
+    },350);
   }
   function startPeer(s,Peer) {
     if(room!==s)return;
-    if(s.role==='host')s.code=newCode();
-    const p=new Peer(s.role==='host'?s.code:undefined,{secure:true});
+    s.Peer=Peer;
+    if(s.role==='host'&&!s.code)s.code=newCode();
+    const prefix=s.attempt>1?' · 自动重试 '+(s.attempt-1)+'/'+(maxAttempts-1)+' '+s.lastFailure:'';
+    diagnose(s,'1. 正在连接信令服务器…'+prefix);
+    let p;
+    // A locally generated guest ID avoids an extra /id HTTP round trip before the WebSocket.
+    // The admission ticket is separate from this public signaling ID and survives retries.
+    try{p=new Peer(s.role==='host'?s.code:'mage-'+randomHex(12),peerOptions());}
+    catch(e){detach(s,errorDetail(e,'peer-init'));return;}
     s.peer=p;
     const current=()=>s===room&&s.peer===p;
-    p.on('open',()=>{
+    s.openTimeout=setTimeout(()=>{
+      if(current())retryAttempt(s,'[signal-timeout] 信令服务器 15 秒内未就绪。');
+    },stageTimeout);
+    p.on('open',id=>{
       if(!current())return;
+      clearTimeout(s.openTimeout);s.openTimeout=null;
       clearTimeout(s.reconnect);s.reconnect=null;s.warning='';
-      if(s.status==='ready'){notifyRoom();return;}
+      s.peerId=String(id||p.id||'');
+      if(s.status==='ready'){
+        diagnose(s,s.role==='host'?'2. 信令已就绪（ID: '+s.code+'），可接受新队友。':s.readyDiagnostic);
+        return;
+      }
+      diagnose(s,'2. 信令已就绪（ID: '+s.peerId+'）');
       if(s.role==='host'){
-        clearTimeout(s.openTimeout);s.status='ready';s.players.set(0,s.own);
-        settle(s,true);notifyRoom();
+        s.status='ready';s.players.set(0,s.own);
+        s.readyDiagnostic='2. 信令已就绪（ID: '+s.code+'），等待好友加入。';
+        settle(s,true);diagnose(s,s.readyDiagnostic);
       } else if(!s.links.size){
+        diagnose(s,'3. 正在进行 ICE 网络穿透（本机 ID: '+s.peerId+'） · 尝试 '+s.attempt+'/'+maxAttempts);
         let c;
         try{c=p.connect(s.code,{label,reliable:true,serialization:'binary',metadata:{v:version}});}
-        catch{detach(s,'无法建立数据通道。');return;}
-        if(!c){detach(s,'无法建立数据通道。');return;}
+        catch(e){if(current())retryAttempt(s,errorDetail(e,'webrtc'));return;}
+        if(!c){if(current())retryAttempt(s,'[webrtc] 无法建立数据通道。');return;}
+        if(!current()){try{c.close();}catch{}return;}
         attach(s,c);
       }
     });
@@ -4008,38 +4829,50 @@ const Net = (() => {
       if(current()&&s.role==='host')attach(s,c);
       else try{c.close();}catch{}
     });
-    p.on('disconnected',()=>{if(current())tryReconnect(s,p);});
-    p.on('close',()=>{if(current())detach(s,'联机服务已断开。');});
+    p.on('disconnected',()=>{
+      if(!current())return;
+      if(s.status==='ready')tryReconnect(s,p);
+      else retryAttempt(s,'[disconnected] 已与信令服务器断开。');
+    });
+    p.on('close',()=>{
+      if(!current())return;
+      if(s.status==='connecting')retryAttempt(s,'[socket-closed] 联机服务已断开。');
+      else detach(s,'[socket-closed] 联机服务已断开。');
+    });
     p.on('error',e=>{
       if(!current())return;
       const type=e?.type;
-      if(type==='unavailable-id'&&s.role==='host'&&s.status==='connecting'&&s.attempts++<5){
-        s.peer=null;try{p.destroy();}catch{}
+      if(type==='unavailable-id'&&s.role==='host'&&s.status==='connecting'&&s.collisions++<5){
+        retireAttempt(s);s.code=newCode();
         startPeer(s,Peer);return;
       }
-      if(s.status==='ready'&&['network','disconnected','socket-error','socket-closed','server-error'].includes(type)){
-        tryReconnect(s,p);return;
+      const reason=errorDetail(e);
+      const signalFailure=['network','disconnected','socket-error','socket-closed','server-error'].includes(type);
+      if(s.status==='ready'&&signalFailure){tryReconnect(s,p,reason);return;}
+      if(s.status==='ready'&&s.role==='host'&&['peer-unavailable','webrtc','negotiation-failed'].includes(type)){
+        diagnose(s,reason+' 房间仍在监听其他连接。');return;
       }
-      if(s.status==='ready'&&s.role==='host'&&(type==='peer-unavailable'||type==='webrtc'))return;
-      const reason=type==='peer-unavailable'?'未找到该房间，请核对房间号并确认房主在线。':
-        type==='browser-incompatible'?'当前浏览器不支持 WebRTC 数据通道。':'联机连接失败，请检查网络后重试。';
+      if(s.status==='connecting'&&(signalFailure||type==='webrtc'||type==='negotiation-failed'||(type==='unavailable-id'&&s.role==='client'))){
+        retryAttempt(s,reason);return;
+      }
       detach(s,reason);
     });
   }
   function begin(role,code,raw) {
     if(room)return Promise.resolve(false);
-    const own=profileOf(raw)||{kind:'fire',palette:{}};
+    const own=profileOf(raw)||profileOf({kind:'fire'});
     lastError='';
     if(role==='client'&&!/^arcane-[a-z0-9]{4,8}$/.test(code)){
       lastError='请输入完整房间号，例如 arcane-8492。';notifyRoom();return Promise.resolve(false);
     }
-    const s={role,code,own,status:'connecting',self:role==='host'?0:null,warning:'',peer:null,
+    const ticket=randomHex(16);
+    const s={role,code,own,status:'connecting',self:role==='host'?0:null,warning:'',peer:null,ticket,
       players:new Map(),links:new Map(),timers:[],wireSeq:0,inputSeq:0,lastFrame:-1,lastControl:-1,
-      attempts:0,reconnect:null,openTimeout:null,resolve:null};
+      attempt:1,collisions:0,reconnect:null,openTimeout:null,retryTimer:null,resolve:null,
+      admissions:new Map(),diagnostic:loadingSource||'准备加载联机组件…',readyDiagnostic:'',lastFailure:'',peerId:''};
     room=s;
     const done=new Promise(resolve=>{s.resolve=resolve;});
     notifyRoom();
-    s.openTimeout=setTimeout(()=>detach(s,'连接超时，请确认可连接联机服务与房主。'),23000);
     clocks(s);
     loadPeer().then(Peer=>startPeer(s,Peer)).catch(e=>{if(room===s)detach(s,e.message||'联机组件启动失败。');});
     return done;
@@ -4047,7 +4880,7 @@ const Net = (() => {
   function send(kind,data,slot) {
     const s=room;if(!s||s.status!=='ready')return false;
     if(s.role==='client'){
-      if(kind!=='pick')return false;
+      if(kind!=='pick'&&kind!=='callout')return false;
       const l=[...s.links.values()][0];
       return !!l?.ready&&write(l,{t:'command',kind,data});
     }
@@ -4081,7 +4914,7 @@ const Net = (() => {
       write(l,{t:'visibility',away:document.hidden});
     }
   });
-  return {bind:handlers=>{hooks=handlers||{};},info:hudInfo,send,profile:setProfile,leave,
+  return {bind:handlers=>{hooks=handlers||{};},info:hudInfo,send,profile:setProfile,configureRelay,leave,
     create:profile=>begin('host','',profile),
     join:(code,profile)=>begin('client',String(code||'').trim().toLowerCase(),profile)};
 })();
@@ -4098,9 +4931,14 @@ const Lobby = (() => {
   function setText(node, value) {
     if(node.textContent!==value)node.textContent=value;
   }
+  function footerMessage(value) {
+    const line=byId('netMessage');
+    line.hidden=Boolean(value && value===room.diagnostic);
+    setText(line,value);
+  }
   function status(value, announce = true) {
     message=typeof value==='string'?value:'';
-    setText(byId('netMessage'),message || room.error || '');
+    footerMessage(message || room.error || '');
     if(announce && message && !dialog.open && typeof toast==='function')toast(message);
   }
   function seatList(players,self) {
@@ -4152,6 +4990,7 @@ const Lobby = (() => {
     byId('netCreate').disabled=busy;
     byId('netJoin').disabled=busy;
     byId('netCodeInput').disabled=busy;
+    for(const field of byId('netRelay').querySelectorAll('input'))field.disabled=busy||connected;
     byId('netCode').value=connected?room.code:'';
     byId('netBegin').hidden=!host;
     byId('netAwaitHost').hidden=!guest;
@@ -4174,7 +5013,10 @@ const Lobby = (() => {
       ping.title=room.code+' · 点击复制房间 ID';
       ping.setAttribute('aria-label',label+'，延迟 '+delay+'，复制房间 ID');
     }else lastRoster='';
-    setText(byId('netMessage'),room.error || message || (connected && host?'将房间 ID 发给队友，即可加入。':''));
+    const diagnostic=byId('netDiagnostic');
+    setText(diagnostic,room.diagnostic || '等待创建或加入房间。');
+    diagnostic.parentElement.dataset.state=room.error?'error':busy?'connecting':connected?'ready':'idle';
+    footerMessage(room.error || message || (connected && host?'将房间 ID 发给队友，即可加入。':''));
   }
   function open() {
     if(dialog.open||hooks.canOpen?.()===false)return;
@@ -4187,8 +5029,17 @@ const Lobby = (() => {
     const input=byId('netCodeInput');
     const code=input.value.trim().toLowerCase();
     if(joining&&!code){input.focus();return;}
+    const url=byId('netRelayUrl').value.trim(),username=byId('netRelayUser').value.trim(),credential=byId('netRelayPassword').value;
+    try{
+      Net.configureRelay(url||username||credential?{url,username,credential}:null);
+    }catch(error){
+      byId('netRelay').open=true;
+      status(error.message||'请检查自定义 TURN 地址和凭据。',false);
+      return;
+    }
     pending=true;
     const ticket=++action;
+    byId('netRelay').open=false;
     status(joining?'正在连接房主…':'正在创建房间…',false);
     render();
     try {
@@ -4269,6 +5120,9 @@ const Lobby = (() => {
 const Online = (() => {
   let hooks,info,run=0,generation=0,roundNumber=0,barrier=null,guestRound=null;
   const inputs=new Map();
+  const guestCallouts=new Map();
+  let signalSequence=0;
+  const validCallout=id=>Number.isInteger(id)&&id>=1&&id<=4;
   function activeHost(){
     const g=hooks.game();
     return info.role==='host'&&g?.online&&g.runId===run&&g.mode!=='menu'?g:null;
@@ -4281,12 +5135,36 @@ const Online = (() => {
     for(const a of g.team){
       const p=people.find(p=>p.slot===a.id);
       a.usesHostPalette=!p;
+      a.hadParticipant=Boolean(p);
+      a.talents={...p?.talents};
       if(!p)a.palette={...host?.palette};
       Sim.setHuman(g,a,p||null,true);
     }
   }
   function announceRun(g,slot){
     Net.send('run',{run,frame:Snapshots.pack(g)},slot);
+  }
+  function setCallout(g,actor,id){
+    if(!actor||g.mode!=='game'||!validCallout(id))return false;
+    // The same game clock drives both throttling and expiry, including tactical pauses.
+    if((actor.calloutUntil||0)>g.time+2.15)return false;
+    actor.callout=id;actor.calloutUntil=g.time+2.5;
+    return true;
+  }
+  function hostCallout(slot,id){
+    const g=activeHost(), a=g?.team[slot];
+    if(!a?.human||!setCallout(g,a,id))return false;
+    Net.send('callout',{run,slot,id,until:a.calloutUntil});
+    return true;
+  }
+  function signal(id){
+    const g=hooks.game();
+    if(!validCallout(id)||g?.mode!=='game')return false;
+    if(info.role==='client'){
+      return !!run&&Net.send('callout',{run,id,seq:++signalSequence});
+    }
+    if(info.role==='host'&&g.online)return hostCallout(0,id);
+    return setCallout(g,g.team[0],id);
   }
   function hostMode(g,mode){
     if(info.role!=='host'||g.runId!==run)return;
@@ -4399,17 +5277,25 @@ const Online = (() => {
     if(!p||!Number.isSafeInteger(p.run))return;
     if(info.role==='host'){
       if(type==='pick'&&p.run===run&&p.round===barrier?.id)choose(slot,p.choice);
+      if(type==='callout'&&p.run===run)hostCallout(slot,p.id);
       return;
     }
     if(info.role!=='client')return;
+    if(type==='waiting'&&!run){hooks.notice('本局已结束，等待房主开启下一局');return;}
     if(type==='run'){
       if(p.run===run&&run!==0)return;
-      Snapshots.reset();guestRound=null;run=p.run;
+      Snapshots.reset();guestRound=null;guestCallouts.clear();run=p.run;
       clientFrame(p,'run');return;
     }
     if(p.run!==run||!run)return;
     if(type==='lobby'){
       run=0;guestRound=null;Snapshots.reset();hooks.onMenu('房主已返回大厅');return;
+    }
+    if(type==='callout'){
+      if(Number.isInteger(p.slot)&&p.slot>=0&&p.slot<4&&validCallout(p.id)&&Number.isFinite(p.until)){
+        guestCallouts.set(p.slot,{id:p.id,until:p.until});
+      }
+      return;
     }
     if(type==='level'){
       const cards=readCards(p.cards);
@@ -4430,7 +5316,13 @@ const Online = (() => {
       onRoom(next){info=next;hooks.onRoom(next);},
       onJoin(slot,profile){
         const g=activeHost();if(!g)return;
-        inputs.delete(slot);g.team[slot].usesHostPalette=false;Sim.setHuman(g,g.team[slot],profile,true);
+        if(g.mode==='over'){Net.send('waiting',{run},slot);return;}
+        const actor=g.team[slot];
+        inputs.delete(slot);actor.usesHostPalette=false;
+        actor.talents={...profile.talents};
+        Sim.setHuman(g,actor,profile,true);
+        if(!actor.hadParticipant)hooks.onFirstControl?.(actor);
+        actor.hadParticipant=true;
         announceRun(g,slot);
         if(barrier){
           barrier.cards.set(slot,Combat.choices(g,g.team[slot]));
@@ -4439,13 +5331,13 @@ const Online = (() => {
         hooks.notice('玩家 '+(slot+1)+' 已接管队友');
       },
       onLeave(slot){
-        inputs.delete(slot);const g=activeHost();if(!g)return;
+        inputs.delete(slot);const g=activeHost();if(!g||g.mode==='over')return;
         Sim.setHuman(g,g.team[slot],null);
         hooks.notice('玩家 '+(slot+1)+' 已离线，AI 接管');
         if(barrier)updateBarrier(g);
       },
       onProfile(slot,p){
-        const g=activeHost();if(!g)return;
+        const g=activeHost();if(!g||g.mode==='over')return;
         Sim.setHuman(g,g.team[slot],p,false);
         if(slot===0)for(const a of g.team)if(a.usesHostPalette)a.palette={...p.palette};
       },
@@ -4457,14 +5349,28 @@ const Online = (() => {
         return g&&g.mode!=='over'?Snapshots.pack(g):null;
       },
       onClose(reason){
-        const hadRun=Boolean(run);run=0;barrier=null;guestRound=null;inputs.clear();Snapshots.reset();
+        const hadRun=Boolean(run);run=0;barrier=null;guestRound=null;inputs.clear();guestCallouts.clear();Snapshots.reset();
         if(hadRun)hooks.onMenu(reason||'已离开房间');
         else if(reason)hooks.notice(reason);
       }
     });
   }
-  function sample(now){return info.role==='client'&&run?Snapshots.sample(now):null;}
-  return {bind,hostStart,announceRun,hostMode,remotes,beginLevel,pick,sample};
+  function sample(now){
+    if(info.role!=='client'||!run)return null;
+    const g=Snapshots.sample(now);
+    if(!g||!guestCallouts.size)return g;
+    // The reliable event can precede its first snapshot. Overlay it on the guest's
+    // interpolation clock without modifying the snapshot history.
+    g.team=g.team.map(a=>{
+      const cue=guestCallouts.get(a.id);
+      if(!cue)return a;
+      if(g.time>=cue.until){guestCallouts.delete(a.id);return a;}
+      if(g.time+0.001<cue.until-2.5||(a.calloutUntil||0)>=cue.until)return a;
+      return {...a,callout:cue.id,calloutUntil:cue.until};
+    });
+    return g;
+  }
+  return {bind,hostStart,announceRun,hostMode,remotes,beginLevel,pick,signal,sample};
 })();
 </script>
 <script>
@@ -4494,6 +5400,7 @@ let selectedVariant='classic', frameHandle=0, readingCodex=false, resumeAfterCod
 let roomView={role:'solo',status:'idle',self:0,players:[]};
 let guestPhase='menu', guestInspect=false, activeGuestRun=0, heardSound=0;
 let hostAwayPause=false;
+let resultKey='';
 const actions={blink:0,ult:0};
 const remoteSoundTypes=new Set(['missile','lightning','meteor','ice','laser','hit','gem','blink','boss','chest','nova','superconduct','blackhole','overload']);
 function guest(){return roomView.role==='client';}
@@ -4504,7 +5411,7 @@ function actorLabel(a) {
   return a.id===0?'房主':'玩家 '+(a.id+1);
 }
 function myProfile() {
-  return {kind:selectedClass,palette:Object.fromEntries([...Object.keys(Combat.spells),'nova'].map(id=>[id,Palette.get(id)]))};
+  return {kind:selectedClass,talents:Talents.profile(),palette:Object.fromEntries([...Object.keys(Combat.spells),'nova'].map(id=>[id,Palette.get(id)]))};
 }
 function changeClass(kind) {
   if(G.mode!=='menu'||!classes[kind])return;
@@ -4524,7 +5431,7 @@ function newState(mode) {
   const cx=1600, cy=1200;
   return {mode,variant:selectedVariant,selected:selectedClass,time:0,w:3200,h:2400,team:[],enemies:[],gems:[],zones:[],
     shots:[],fx:[],texts:[],scorches:[],beamFx:[],events:[],chests:[],relics:[],
-    stats:{damage:0,friendly:0,kills:0,bosses:0,reactions:0},level:1,xp:0,need:22,cam:{x:cx,y:cy},
+    stats:{damage:0,friendly:0,kills:0,bosses:0,reactions:0,rescues:0,escorts:0},level:1,xp:0,need:22,cam:{x:cx,y:cy},
     startBest:Scores.best,nextScoreSave:5,
     aim:{x:cx+160,y:cy},auto:controls.auto,ff:controls.ffEnabled?controls.ffPercent/100:0,
     dashCooldown:0,shake:0,lastMove:{x:1,y:0},blinks:[],vw:screenState.width,vh:screenState.height,
@@ -4564,6 +5471,7 @@ function setMode(mode) {
   if(mode!=='game') closeFF();
   const mixer=$id('bgmMixer');
   if(mixer?.tagName==='DETAILS')mixer.open=false;
+  $id('tacticMenu').open=false;
   buffered=0;
   syncMusic();
 }
@@ -4592,6 +5500,11 @@ function makeActor(id,kind,x,y) {
   return actor;
 }
 
+function applyStartingSpell(actor) {
+  const first=actor.spells[Combat.startSpell[actor.kind]];
+  if(first)first.level=Math.max(first.level,1+(actor.talents?.spell||0));
+}
+
 function startRun() {
   roomView=Net.info();
   if(guest()||roomView.status==='connecting')return;
@@ -4601,6 +5514,7 @@ function startRun() {
   clearToast();
   Scores.load();
   G=newState('game');
+  G.rewardKey=crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
   G.online=roomView.role==='host'&&roomView.status==='ready';
   const others=Object.keys(classes).filter(key=>key!==selectedClass);
   G.team=[
@@ -4611,8 +5525,10 @@ function startRun() {
   if(G.online){
     G.team.push(makeActor(3,others[0],1600,1272));
     Online.hostStart(G);
-  }
+  }else G.team[0].talents=Talents.profile();
+  for(const actor of G.team)applyStartingSpell(actor);
   World.init(G);
+  Talents.close();
   Lobby.close();Lobby.wait(0,0);
   actions.blink=actions.ult=0;
   $id('abyssAffix').open=false;
@@ -4646,6 +5562,10 @@ function backToMenu(notifyHost=true) {
 function finishRun(fromNetwork=false) {
   if(G.mode==='over'&&!fromNetwork)return;
   if(guest()&&!fromNetwork){Net.leave();backToMenu(false);return;}
+  if(resultKey&&resultKey===G.rewardKey)return;
+  if(!fromNetwork)G.outcome=G.extracted?'extracted':Sim.wiped(G)?'wipe':'retired';
+  const key=G.rewardKey;
+  resultKey=key;
   clearToast();
   const score=Scores.total(G);
   Scores.record(score);
@@ -4654,6 +5574,20 @@ function finishRun(fromNetwork=false) {
   if(G.online&&roomView.role==='host')Online.hostMode(G,'over');
   showBest();
   $id('endScore').textContent=numLabel(score);
+  const extracted=G.outcome==='extracted';
+  $id('resultTitle').textContent=extracted?'全队撤离成功':G.outcome==='wipe'?'旅团全员倒地':'战斗结算';
+  $id('endScreen').dataset.outcome=G.outcome||'retired';
+  $id('endRescues').textContent=numLabel(G.stats.rescues);
+  $id('endEscorts').textContent=numLabel(G.stats.escorts);
+  const shards=$id('endShards');
+  shards.textContent='结算中';
+  Talents.settle(G,key).then(reward=>{
+    if(G.mode!=='over'||G.rewardKey!==key)return;
+    shards.textContent='+'+numLabel(reward.amount)+(reward.persistent?'':'（仅本页）');
+    shards.title='当前余额 '+numLabel(reward.balance);
+  }).catch(()=>{
+    if(G.mode==='over'&&G.rewardKey===key)shards.textContent='存档不可用';
+  });
   $id('resultVariant').textContent=G.variant==='abyss'?'无尽深渊':'经典生存';
   $id('endReactions').textContent=numLabel(G.stats.reactions)+' 次';
   $id('newBestTag').hidden=score<=G.startBest||score<Scores.best;
@@ -4665,7 +5599,7 @@ function finishRun(fromNetwork=false) {
   $id('endBoss').textContent=G.stats.bosses;
   $id('retryBtn').focus({preventScroll:true});
   refreshHUD(true);
-  Sound.play('defeat');
+  Sound.play(extracted?'level':G.outcome==='wipe'?'defeat':'select');
 }
 
 function togglePause() {
@@ -4780,9 +5714,10 @@ function updateGame(dt) {
   for(const b of G.blinks)b.life-=dt;
   G.blinks=G.blinks.filter(b=>b.life>0);
   followLocalCamera(dt);
-  World.tick(G,dt);
+  World.tick(G,dt,true);
   if(!Sim.wiped(G))Combat.tick(G,dt);
-  if(Sim.wiped(G))finishRun();
+  World.postCombat(G,dt);
+  if(Sim.wiped(G)||G.extracted)finishRun();
   else if(G.xp>=G.need)showLevelUp();
 }
 function followLocalCamera(dt) {
@@ -4839,8 +5774,10 @@ function refreshHUD(force=false) {
   }
   G.team.forEach((a,i)=>{
     const row=party.children[i];
-    row.querySelector('.party-hp').textContent=a.hp<=0?(a.reviveLeft?'复苏 '+Math.ceil(a.reviveLeft)+'s':'倒地'):Math.ceil(a.hp)+' / '+a.maxHp;
-    row.querySelector('.hp-track i').style.width=clampGame(100*a.hp/a.maxHp,0,100)+'%';
+    const down=a.hp<=0;
+    const rescued=Math.min(99,Math.floor((a.rescueProgress||0)*100));
+    row.querySelector('.party-hp').textContent=down?(rescued||a.rescuers?'救援 '+rescued+'%':'待救援'):Math.ceil(a.hp)+' / '+a.maxHp;
+    row.querySelector('.hp-track i').style.width=clampGame(down?rescued:100*a.hp/a.maxHp,0,100)+'%';
     row.classList.toggle('down',a.hp<=0);
   });
   const slots=$id('spellSlots');
@@ -4857,19 +5794,41 @@ function refreshHUD(force=false) {
   $id('dashStatus').textContent=blinkCd>0?blinkCd.toFixed(1)+' s':'就绪';
   Lobby.cooldown(player.ultCooldown||0);
   const distanceToPlayer=p=>(p.x-player.x)**2+(p.y-player.y)**2;
-  const objective=[...G.events,...G.chests].reduce((best,p)=>
-    !best||distanceToPlayer(p)<distanceToPlayer(best)?p:best,null);
+  const nearest=items=>items.reduce((best,p)=>!best||distanceToPlayer(p)<distanceToPlayer(best)?p:best,null);
+  const fallen=nearest(G.team.filter(a=>a.hp<=0));
+  const objective=fallen||G.events.find(e=>e.kind==='extraction')||nearest([...G.events,...G.chests]);
   $id('eventHud').classList.toggle('hidden',!objective);
   $id('eventHud').hidden=!objective;
   if(objective){
-    const dx=objective.x-player.x,dy=objective.y-player.y;
+    const dx=objective.x-player.x,dy=objective.y-player.y,dist=Math.hypot(dx,dy);
     const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
-    const isRitual=objective.kind==='ritual',isChest=!objective.kind;
-    $id('eventTitle').textContent=isChest?(objective.boss?'领主宝箱':'仪式宝箱'):(isRitual?'净化仪式圈':'黑暗方尖碑');
-    $id('eventFill').style.width=(isChest?100:clampGame(objective.progress*100,0,100))+'%';
-    const within=Math.hypot(dx,dy)<(objective.r||42);
-    const verb=isChest?'靠近领取奖励':isRitual?'进入法阵充能':'集中火力摧毁';
-    $id('eventInfo').textContent=verb+(within?'':' · '+arrow+' '+Math.round(Math.hypot(dx,dy)/10)+' m');
+    const kind=fallen?'rescue':objective.kind||'chest';
+    const p=fallen?(fallen.rescueProgress||0):(objective.progress??1);
+    const count=objective.members||0;
+    let title,info;
+    switch(kind){
+      case 'rescue':
+        title=fallen===player?'你已倒地':'战地救援 · '+classes[fallen.kind].name;
+        info=fallen.rescuers?fallen.rescuers+' 人救援 · '+Math.min(99,Math.floor(p*100))+'%':
+          fallen===player?'等待队友入阵 · 按 3 呼救':'入阵救援 · 单人需 3 秒';
+        break;
+      case 'extraction':
+        title='终局撤离 · '+count+'/'+G.team.length+' 人';
+        info=count===G.team.length?'全员坚守 · 还需 '+Math.ceil(20*(1-p))+' 秒':'全队前往中央传送门';
+        break;
+      case 'escort':
+        title='护送能量球';
+        info=(count?count+' 人护送':'靠近能量球，随球移动')+' · '+Math.floor(p*100)+'%';
+        break;
+      case 'ritual': title='净化仪式圈';info='进入法阵充能';break;
+      case 'obelisk': title='黑暗方尖碑';info='集中火力摧毁';break;
+      default: title=objective.boss?'领主宝箱':'补给宝箱';info='靠近领取奖励';
+    }
+    const within=dist<=(fallen?World.rescueRadius:objective.r||42);
+    $id('eventHud').dataset.event=kind;
+    $id('eventTitle').textContent=title;
+    $id('eventFill').style.width=clampGame(p*100,0,100)+'%';
+    $id('eventInfo').textContent=info+(within?'':' · '+arrow+' '+Math.round(dist/10)+' m');
   }
   const boss=G.enemies.find(e=>e.kind==='boss'&&e.hp>0);
   syncMusic(!!boss);
@@ -5009,6 +5968,7 @@ function closePersonalPanels() {
   resumeAfterCodex=false;
   if(CodexBook.isOpen())$id('reactionGuide').close();
   if(Palette.isOpen())Palette.close();
+  Talents.close();
   Lobby.close();
   pressed.clear();
 }
@@ -5054,7 +6014,7 @@ function setupOnline() {
     onStart:startRun,onLeave:()=>Net.leave(),onUlt:startUltimate
   });
   Online.bind({
-    game:()=>G,input:localInput,onRoom:updateRoom,notice:text=>Lobby.status(text),
+    game:()=>G,input:localInput,onFirstControl:applyStartingSpell,onRoom:updateRoom,notice:text=>Lobby.status(text),
     onWorld:receiveWorld,
     onMenu:msg=>{
       if(G?.online){checkpointScore();closePersonalPanels();backToMenu(false);}
@@ -5104,6 +6064,9 @@ function frame(now) {
 
 function bindGameUI() {
   setupOnline();
+  Talents.init({onChange:()=>{
+    if(G?.mode==='menu'&&roomView.status==='ready')Net.profile(myProfile());
+  }});
   Palette.bind({
     beforeOpen:()=>{
       if(!['game','pause','menu'].includes(G.mode))return false;
@@ -5184,6 +6147,7 @@ function bindGameUI() {
   ratio.addEventListener('input',e=>{controls.ffPercent=Number(e.target.value);syncControls();});
   document.addEventListener('pointerdown',e=>{
     if(!e.target.closest('#friendlyBtn,#ffPanel'))closeFF();
+    if(!$id('tacticMenu').contains(e.target))$id('tacticMenu').open=false;
     const mixer=$id('bgmMixer');
     if(mixer?.open&&!e.target.closest('.music-tools'))mixer.open=false;
     const affix=$id('abyssAffix');
@@ -5202,13 +6166,13 @@ function bindGameUI() {
     arena.focus({preventScroll:true});
   });
   document.addEventListener('keydown',e=>{
-    if(Lobby.isOpen()||Palette.isOpen()||readingCodex||CodexBook.isOpen())return;
+    if(Lobby.isOpen()||Palette.isOpen()||Talents.isOpen()||readingCodex||CodexBook.isOpen())return;
     if(e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.code==='KeyG'&&!e.repeat&&!e.target.matches('input')&&['game','menu','pause'].includes(G.mode)){
       e.preventDefault();CodexBook.open();return;
     }
-    if(e.code==='Escape'&&($id('bgmMixer')?.open||$id('abyssAffix').open)){
-      e.preventDefault();$id('bgmMixer').open=false;$id('abyssAffix').open=false;return;
+    if(e.code==='Escape'&&($id('bgmMixer')?.open||$id('abyssAffix').open||$id('tacticMenu').open)){
+      e.preventDefault();$id('bgmMixer').open=false;$id('abyssAffix').open=false;$id('tacticMenu').open=false;return;
     }
     if(!e.repeat&&e.code==='Escape'&&!$id('ffPanel').hidden){e.preventDefault();closeFF();return;}
     if((e.code==='Escape'||e.code==='Tab')&&['game','pause'].includes(G.mode)){
@@ -5223,7 +6187,10 @@ function bindGameUI() {
       e.preventDefault();pickUpgrade(Number(e.code.slice(-1))-1);return;
     }
     if(G.mode!=='game'||e.target.matches('input'))return;
-    if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code)){
+    if(/^(Digit|Numpad)[1-4]$/.test(e.code)){
+      e.preventDefault();
+      if(!e.repeat){Online.signal(Number(e.code.slice(-1)));$id('tacticMenu').open=false;}
+    }else if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code)){
       e.preventDefault();pressed.add(e.code);
     }else if(e.code==='Space'){
       e.preventDefault();if(!e.repeat)startBlink();
@@ -5234,6 +6201,13 @@ function bindGameUI() {
     }
   });
   document.addEventListener('keyup',e=>pressed.delete(e.code));
+  $id('tacticMenu').addEventListener('click',e=>{
+    const button=e.target.closest('[data-callout]');
+    if(!button||G.mode!=='game')return;
+    Online.signal(Number(button.dataset.callout));
+    $id('tacticMenu').open=false;
+    arena.focus({preventScroll:true});
+  });
   document.querySelectorAll('[data-dir]').forEach(b=>{
     const code='Key'+b.dataset.dir.toUpperCase();
     b.addEventListener('pointerdown',e=>{
