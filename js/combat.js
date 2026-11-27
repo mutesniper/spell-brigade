@@ -304,7 +304,7 @@ const Reactions = (() => {
   }
   function resetEnemy(e){
     e.elementMarks=null;e.markColors=null;e.markOwners=null;e.elementMask=0;
-    e.burnOwner=null;e.poisonOwner=null;
+    e.burnOwner=null;e.burnSource=null;e.poisonCredits=null;
     e.voidTugAt=e.voidTugLeft=0;
     e.burnUntil=e.iceUntil=e.chargeUntil=e.voidUntil=e.poisonUntil=e.radiantUntil=e.armorBreakUntil=0;
     e.stunUntil=e.slow=e.poisonStacks=e.nextBurn=e.nextPoison=0;
@@ -323,12 +323,12 @@ const Reactions = (() => {
     e.x=Math.max(r,Math.min(g.w-r,e.x+dx*scale));
     e.y=Math.max(r,Math.min(g.h-r,e.y+dy*scale));
   }
-  function applyStatus(g,e,el,owner){
+  function applyStatus(g,e,el,owner,source,contributors){
     const t=g.time;
     switch(el){
       case 'fire':
         if(!(e.burnUntil>t))e.nextBurn=t+.50;
-        e.burnOwner=owner;e.burnUntil=t+2.4;break;
+        e.burnOwner=owner;e.burnSource=source;e.burnUntil=t+2.4;break;
       case 'ice': {
         const glacier=g.mapId==='frost';
         const seconds=(e.kind==='boss'?.8:1.6)*(glacier?1.5:1);
@@ -348,17 +348,22 @@ const Reactions = (() => {
         // The mark pulls after the initial impact so a missile can visibly recoil first.
         if(owner && !(e.voidUntil>t+1.8)){e.voidTugAt=t+.075;e.voidTugLeft=8;}
         e.voidUntil=t+2;break;
-      case 'poison':
-        if(!(e.poisonUntil>t)){e.poisonStacks=0;e.nextPoison=t+.50;}
-        e.poisonOwner=owner;e.poisonStacks=Math.min(8,(e.poisonStacks||0)+1);e.poisonUntil=t+4;break;
+      case 'poison': {
+        if(!(e.poisonUntil>t)||!e.poisonCredits){e.poisonCredits=[];e.nextPoison=t+.50;}
+        // Each living stack retains its applier and damage source, even if another
+        // player's spell or reaction refreshes the poison on the next frame.
+        if(e.poisonCredits.length===8)e.poisonCredits.shift();
+        e.poisonCredits.push({owner:contributors||owner,source});
+        e.poisonStacks=e.poisonCredits.length;e.poisonUntil=t+4;break;
+      }
       case 'radiant':e.radiantUntil=t+2.5;break;
     }
   }
-  function remember(g,e,el,owner,color){
+  function remember(g,e,el,owner,color,source,contributors){
     (e.elementMarks ||= {})[el]=g.time;
     (e.markColors ||= {})[el]=color;
     (e.markOwners ||= {})[el]=owner;
-    applyStatus(g,e,el,owner);
+    applyStatus(g,e,el,owner,source,contributors);
   }
   function available(g,recipe){
     return recipe && g.time-(g.reactionState.last[recipe.id]??-Infinity)>=recipe.cooldown;
@@ -377,7 +382,7 @@ const Reactions = (() => {
     const {x,y,r}=field;
     if(g.mapId==='lava' && (field.kind==='melt'||field.kind==='overload'||field.kind==='detonate'))damage*=1.2;
     enemiesIn(g,x,y,r,e=>{
-      Combat.enemyHit(g,e,damage,x,y,false,field.colors[0],show,'squad',field.contributors);
+      Combat.enemyHit(g,e,damage,x,y,false,field.colors[0],show,'squad',field.contributors,'reaction');
       if(knock && e.hp>0)shift(g,e,x,y,knock);
     });
     friendlyBurst(g,x,y,r,damage,field.credit);
@@ -403,11 +408,11 @@ const Reactions = (() => {
       if(!target)break;
       seen.add(target);arcBolt(g,x,y,target,field.colors[i%2]);
       if(!plague)applyStun(g,target);
-      Combat.enemyHit(g,target,field.damage,x,y,false,field.colors[0],true,'squad',field.contributors);
+      Combat.enemyHit(g,target,field.damage,x,y,false,field.colors[0],true,'squad',field.contributors,'reaction');
       x=target.x;y=target.y;
       if(plague){
         const r=55*field.scale;
-        enemiesIn(g,x,y,r,e=>{if(e.kind!=='obelisk'&&e.kind!=='corrupt')remember(g,e,'poison',owner,field.colors[1]);});
+        enemiesIn(g,x,y,r,e=>{if(e.kind!=='obelisk'&&e.kind!=='corrupt')remember(g,e,'poison',owner,field.colors[1],'reaction',field.contributors);});
         g.reactionState.effects.push({...field,kind:'plagueArc',x,y,r,duration:.60});
         friendlyBurst(g,x,y,r,field.damage*.55,field.credit);
       }
@@ -431,7 +436,7 @@ const Reactions = (() => {
     const scale=contributors.some(a=>a.kind==='fire')?1.25:1;
     if(typeof Expedition!=='undefined')Expedition.recordReaction(g,owners[0],owners[1]);
     const level=Math.max(1,g.level||1);
-    const names=[...new Set(owners.filter(Boolean).map(a=>a.nickname||('法师 '+(a.id+1))))];
+    const names=[...new Set(owners.filter(Boolean).map(a=>Identity.name(a,'法师 '+(a.id+1))))];
     const field={kind:recipe.id,x,y,start:g.time,colors,r:116*scale,scale,contributors,duration:.58,damage:42+level*5,
       credit:names.length?{nickname:names.join(' × ')}:null};
     if(recipe.id==='overload'){
@@ -444,7 +449,7 @@ const Reactions = (() => {
         blast(g,field,66+6*level);
       }else if(recipe.id==='superconduct'){
         field.r=210*scale;field.duration=.80;
-        enemiesIn(g,x,y,field.r,e=>{applyStun(g,e);Combat.enemyHit(g,e,30+level*3,x,y,false,colors[0],true,'squad',contributors);});
+        enemiesIn(g,x,y,field.r,e=>{applyStun(g,e);Combat.enemyHit(g,e,30+level*3,x,y,false,colors[0],true,'squad',contributors,'reaction');});
         field.damage=19+level*2;chain(g,field,false,null);friendlyBurst(g,x,y,field.r,30+level*3,field.credit);
       }else if(recipe.id==='detonate'){
         let target=foe;
@@ -458,7 +463,7 @@ const Reactions = (() => {
         }
         const stacks=target?.poisonUntil>g.time?target.poisonStacks||0:0;
         if(target){
-          field.x=target.x;field.y=target.y;target.poisonStacks=0;target.poisonUntil=0;
+          field.x=target.x;field.y=target.y;target.poisonStacks=0;target.poisonUntil=0;target.poisonCredits=null;
           if(target.elementMarks)delete target.elementMarks.poison;
         }
         field.r=(94+stacks*6)*scale;
@@ -476,7 +481,7 @@ const Reactions = (() => {
   function hit(g,e,applied,spec){
     if(!e||e.kind==='obelisk'||e.kind==='corrupt')return;
     if(!g.reactionState)init(g);
-    for(const el of applied)if(elementInfo[el])remember(g,e,el,spec?.owner,colorFor(el,spec));
+    for(const el of applied)if(elementInfo[el])remember(g,e,el,spec?.owner,colorFor(el,spec),spec?.damageSource||spec?.id);
     let chosen=null,previous=Infinity;
     for(const recipe of recipes){
       const last=g.reactionState.last[recipe.id]??-Infinity;
@@ -581,7 +586,7 @@ const Reactions = (() => {
     enemiesIn(g,field.x,field.y,field.r,e=>{
       const strength=(130+70*Math.min(1,Math.hypot(e.x-field.x,e.y-field.y)/field.r))*(e.voidUntil>g.time?1.3:1);
       shift(g,e,field.x,field.y,-strength*dt);
-      if(pulse)Combat.enemyHit(g,e,field.damage,field.x,field.y,false,field.colors[1],false,'squad',field.contributors);
+      if(pulse)Combat.enemyHit(g,e,field.damage,field.x,field.y,false,field.colors[1],false,'squad',field.contributors,'reaction');
     });
     if(pulse)friendlyBurst(g,field.x,field.y,field.r,field.damage,field.credit);
   }
@@ -607,7 +612,7 @@ const Reactions = (() => {
       let mask=0;
       if(e.burnUntil>t){
         mask|=1;
-        if(t>=e.nextBurn){e.nextBurn=t+.5;Combat.enemyHit(g,e,3+.65*g.level,e.x,e.y,false,elementInfo.fire.color,false,'squad',e.burnOwner);}
+        if(t>=e.nextBurn){e.nextBurn=t+.5;Combat.enemyHit(g,e,3+.65*g.level,e.x,e.y,false,elementInfo.fire.color,false,'squad',e.burnOwner,e.burnSource);}
       }
       if(e.iceUntil>t)mask|=2;
       if(e.chargeUntil>t||e.armorBreakUntil>t)mask|=4;
@@ -621,8 +626,8 @@ const Reactions = (() => {
       }
       if(e.poisonUntil>t){
         mask|=16;
-        if(t>=e.nextPoison){e.nextPoison=t+.5;Combat.enemyHit(g,e,(2+g.level*.34)*e.poisonStacks,e.x,e.y,false,elementInfo.poison.color,false,'squad',e.poisonOwner);}
-      }else if(e.poisonStacks)e.poisonStacks=0;
+        if(t>=e.nextPoison){e.nextPoison=t+.5;Combat.enemyHit(g,e,(2+g.level*.34)*e.poisonStacks,e.x,e.y,false,elementInfo.poison.color,false,'squad',null,'poison',e.poisonCredits);}
+      }else if(e.poisonStacks){e.poisonStacks=0;e.poisonCredits=null;}
       if(e.radiantUntil>t)mask|=32;
       e.elementMask=mask;
     }
@@ -996,13 +1001,14 @@ const Combat = (() => {
     a.hp -= damage;
     a.invuln = friendly ? .40 : .46;
     a.hitFlash = .23;
+    a.hurtRevision=(a.hurtRevision||0)+1;
     if(a.hp<=0)World.down(a,g);
     else if(source!=='lava')knock(g,a,x,y,friendly?28:12);
     if(friendly) {
       g.stats.friendly+=damage;
       g.stats.friendlyHits=(g.stats.friendlyHits || 0)+1;
       if(typeof battleNotice==='function' && g.time>=(g.nextFriendlyNotice||0)){
-        const label=actor=>actor?.nickname || ('法师 '+((actor?.id??0)+1));
+        const label=actor=>Identity.name(actor,'法师 '+((actor?.id??0)+1));
         battleNotice(g,(source?label(source):'元素反应')+' 误伤了 '+label(a));
         g.nextFriendlyNotice=g.time+2.3;
       }
@@ -1012,7 +1018,17 @@ const Combat = (() => {
     spark(g,a.x,a.y,'#ff9db9',7,.65);
     return damage;
   }
-  function enemyHit(g,e,damage,sx,sy,critical=false,color='#e1e6ff',show=true,source='squad',owner=null) {
+  // Partition the actual health removed (after armor, rounding and overkill).
+  // Integer boundaries conserve the last hit point for shared reactions and DoTs.
+  function portion(total,i,n){
+    return Math.floor(total*(i+1)/n)-Math.floor(total*i/n);
+  }
+  function credit(g,owner,dealt,id){
+    if(Array.isArray(owner)){
+      for(let i=0;i<owner.length;i++)Expedition.recordDamage(g,owner[i],portion(dealt,i,owner.length),id);
+    }else Expedition.recordDamage(g,owner,dealt,id);
+  }
+  function enemyHit(g,e,damage,sx,sy,critical=false,color='#e1e6ff',show=true,source='squad',owner=null,id='other',stacks=null) {
     if(!e || e.hp<=0) return 0;
     const armor=Number.isFinite(sx)&&Number.isFinite(sy)?(World.incomingDamageMultiplier?.(g,e,sx,sy)??1):1;
     const exposed=e.armorBreakUntil>g.time?1.32:1, marked=e.radiantUntil>g.time?1.10:1;
@@ -1023,11 +1039,10 @@ const Combat = (() => {
     e.hpBarUntil=(g.time||0)+1.2;
     if(source==='squad'){
       g.stats.damage+=dealt;
-      if(owner&&typeof Expedition!=='undefined'){
-        if(Array.isArray(owner)){
-          for(let i=0;i<owner.length;i++)
-            Expedition.recordDamage(g,owner[i],Math.floor((i+1)*dealt/owner.length)-Math.floor(i*dealt/owner.length));
-        }else Expedition.recordDamage(g,owner,dealt);
+      if(typeof Expedition!=='undefined'){
+        if(stacks&&stacks.length){
+          for(let i=0;i<stacks.length;i++)credit(g,stacks[i].owner,portion(dealt,i,stacks.length),stacks[i].source);
+        }else if(owner)credit(g,owner,dealt,id);
       }
     }
     if(show)damageNumber(g,e.x,e.y,dealt,critical?'#ffed9a':color,critical);
@@ -1056,7 +1071,8 @@ const Combat = (() => {
   }
   function flame(g,x,y,spec) {
     if(!spec.burn) return;
-    const near=g.scorches.find(p=>p.kind==='fire' && p.ownerId===spec.owner.id && (p.x-x)**2+(p.y-y)**2<23*23);
+    const near=g.scorches.find(p=>p.kind==='fire' && p.spec.owner===spec.owner && p.spec.id===spec.id &&
+      p.spec.damageSource===spec.damageSource && (p.x-x)**2+(p.y-y)**2<23*23);
     if(near) {near.life=Math.max(near.life,1.3+.45*spec.burn);return;}
     addScorch(g,{kind:'fire',x,y,spec,ownerId:spec.owner.id,color:colorFor(spec.owner,'meteor'),r:(24+3*spec.burn)*spec.size,life:1.5+.45*spec.burn,
       maxLife:1.5+.45*spec.burn,wait:.12,dmg:3+2*spec.burn+spec.level,seed:rand(0,TAU)});
@@ -1078,7 +1094,7 @@ const Combat = (() => {
     if(e.hp<=0)return;
     const critical=Math.random()<(spec.owner?.kind==='fire'?.27:.12);
     if(spec.cold)e.slow=Math.max(e.slow||0,(1.45+.85*spec.cold)*(g.mapId==='frost'?1.5:1));
-    enemyHit(g,e,spec.damage*(critical?1.65:1),origin.x,origin.y,critical,spec.color,true,'squad',spec.owner);
+    enemyHit(g,e,spec.damage*(critical?1.65:1),origin.x,origin.y,critical,spec.color,true,'squad',spec.owner,spec.damageSource||spec.id);
     Reactions.hit(g,e,Reactions.spellElements(spec),spec);
     if(allowFire) flame(g,e.x,e.y,spec);
     if(allowSplit) splitAt(g,e,spec);
@@ -1097,13 +1113,14 @@ const Combat = (() => {
   }
   function nova(g,a,x=a.x,y=a.y,ultimate=false) {
     const spec=specFor(g,a,'nova',a.spells?.nova || newSpell());
+    spec.damageSource=ultimate?'ultimate':'blink';
     spec.damage=ultimate?60:28;
     addZone(g,x,y,ultimate?99:66,ultimate?.75:.55,'nova',spec);
   }
   function staticZap(g,actor){
     const e=nearest(g,actor.x,actor.y,190);
     if(!e)return false;
-    const spec={id:'lightning',element:'lightning',owner:actor,damage:22,level:1,color:colorFor(actor,'lightning')};
+    const spec={id:'lightning',element:'lightning',damageSource:'static',owner:actor,damage:22,level:1,color:colorFor(actor,'lightning')};
     pushBeam(g,actor.x,actor.y,e.x,e.y,spec.color,2.8,.23,'bolt');
     Reactions.contact(g,spec,actor.x,actor.y,e.x,e.y,3);
     strike(g,e,spec,false,false);
@@ -1325,11 +1342,13 @@ const Combat = (() => {
         const echo=addZone(g,z.x,z.y,z.r*1.2,.62,'radiant',{...spec,evolved:false,damage:spec.damage*.70});
         echo.anchor=z.anchor;echo.anchorId=z.anchorId;
       }
-      const healer=spec.owner;
-      for(const ally of g.team){
-        if(ally.hp<=0||ally.hp>=ally.maxHp || (distance(ally,z)>106*spec.size && distance(ally,healer)>68))continue;
-        const gain=Math.min(ally.maxHp-ally.hp,4+Math.min(8,spec.level));
-        ally.hp+=gain;floats(g,ally.x,ally.y,'+'+gain,'#d5ffad');spark(g,ally.x,ally.y,'#ffdf9b',4,.55);
+      if(!(g.heat&Heat.noHeal)){
+        const healer=spec.owner;
+        for(const ally of g.team){
+          if(ally.hp<=0||ally.hp>=ally.maxHp || (distance(ally,z)>106*spec.size && distance(ally,healer)>68))continue;
+          const gain=Math.min(ally.maxHp-ally.hp,4+Math.min(8,spec.level));
+          ally.hp+=gain;floats(g,ally.x,ally.y,'+'+gain,'#d5ffad');spark(g,ally.x,ally.y,'#ffdf9b',4,.55);
+        }
       }
     }else if(hostile || g.friendlyFire){
       for(const a of g.team)
@@ -1531,7 +1550,7 @@ const Combat = (() => {
       }
       // A burn patch carries fire even when its parent spell carries a different element.
       const spec=venom?p.spec:(p.patchSpec || (p.patchSpec={id:'meteor',element:'fire',owner:p.spec.owner,
-        castId:p.spec.castId,color:p.color,damage:p.dmg,level:p.spec.level}));
+        damageSource:p.spec.damageSource||p.spec.id,castId:p.spec.castId,color:p.color,damage:p.dmg,level:p.spec.level}));
       Reactions.contact(g,spec,p.x,p.y,p.x,p.y,p.r);
       p.wait-=dt;
       if(p.wait>0)continue;
@@ -1540,7 +1559,7 @@ const Combat = (() => {
         if(e.hp<=0 || distance(e,p)>=p.r+e.r)continue;
         if(venom){strike(g,e,spec,p.firstSplit!==true,p.firstBurn!==true,p);p.firstSplit=true;p.firstBurn=true;}
         else{
-          enemyHit(g,e,p.dmg,p.x,p.y,false,p.color,Math.random()<.36,'squad',spec.owner);
+          enemyHit(g,e,p.dmg,p.x,p.y,false,p.color,Math.random()<.36,'squad',spec.owner,spec.damageSource||spec.id);
           Reactions.hit(g,e,['fire'],spec);
         }
       }

@@ -13,6 +13,7 @@
     friendly:'<path d="m4 4 12 12m4-12L8 16M3 3l5 2-3 3zm18 0-5 2 3 3zM3 16l5 5m8-5 5 5m-4-4 4-4M3 13l4 4"/>',
     sound:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9q3 3 0 6m2-9q6 6 0 12"/>',
     muted:'<path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6m0-6-5 6"/>',
+    haptics:'<rect x="8" y="5" width="8" height="14" rx="2"/><path d="M5 8q-2 4 0 8m14-8q2 4 0 8M2.5 6q-3 6 0 12m19-12q3 6 0 12"/>',
     pause:'<path d="M7 5h3v14H7zM14 5h3v14h-3z"/>',
     runes:'<path d="m12 2 8 10-8 10-8-10z"/><path d="m12 7 4 5-4 5-4-5z"/>',
     check:'<path d="m5.5 12 4.5 4.5 8.5-9"/>',
@@ -188,6 +189,37 @@ const Lobby = (() => {
   function setText(node, value) {
     if(node.textContent!==value)node.textContent=value;
   }
+  const heatPanels=['menu','net'];
+  function bindHeat(){
+    for(const prefix of heatPanels){
+      const field=byId(prefix+'Heat').querySelector('fieldset');
+      const note=document.createElement('p');
+      note.textContent='每项为总得分与本局碎片加成 25%，结算时向下取整。';
+      field.append(note);
+      for(const option of Heat.options){
+        const label=document.createElement('label'),box=document.createElement('input');
+        const name=document.createElement('b'),effect=document.createElement('small');
+        box.type='checkbox';box.dataset.heat=String(option.bit);
+        name.textContent=option.name;effect.textContent=option.effect;
+        label.append(box,name,effect);field.append(label);
+      }
+      field.addEventListener('change',e=>{
+        const bit=Number(e.target.dataset.heat);
+        if(field.disabled||!Heat.options.some(o=>o.bit===bit))return;
+        const mask=hooks.getHeat();
+        hooks.onHeat(e.target.checked?mask|bit:mask&~bit);
+        render();
+      });
+    }
+  }
+  function renderHeat(mask,locked){
+    for(const prefix of heatPanels){
+      const field=byId(prefix+'Heat').querySelector('fieldset');
+      field.disabled=locked;
+      for(const box of field.querySelectorAll('input'))box.checked=!!(mask&Number(box.dataset.heat));
+      setText(byId(prefix+'HeatSummary'),Heat.label(mask));
+    }
+  }
   function renderMap(mapId,guest,busy) {
     const id=MapThemes.normalize(mapId);
     const map=MapThemes.defs[id];
@@ -218,7 +250,7 @@ const Lobby = (() => {
     readyButton.setAttribute('aria-pressed',String(mine));
     readyButton.disabled=mine||!players.some(p=>p.slot===info.self);
     byId('rematchStart').hidden=info.role!=='host';
-    const signature=JSON.stringify(players.map(p=>[p.slot,p.nickname,ready.has(p.slot)]))+':'+info.self;
+    const signature=JSON.stringify(players.map(p=>[p.slot,p.nickname,p.titleId,ready.has(p.slot)]))+':'+info.self;
     if(lastReadyRoster===signature)return;
     lastReadyRoster=signature;
     const list=byId('rematchRoster'),fragment=document.createDocumentFragment();
@@ -228,7 +260,7 @@ const Lobby = (() => {
       row.dataset.slot=String(player.slot);
       row.dataset.ready=String(ready.has(player.slot));
       dot.setAttribute('aria-hidden','true');
-      name.textContent=player.nickname+(player.slot===info.self?' · 你':'');
+      Identity.writeName(name,player,player.slot===info.self?' · 你':'');
       status.textContent=ready.has(player.slot)?'已准备':'待准备';
       row.append(dot,name,status);
       fragment.append(row);
@@ -246,7 +278,7 @@ const Lobby = (() => {
     if(announce && message && !dialog.open && typeof toast==='function')toast(message);
   }
   function seatList(players,self) {
-    const signature=JSON.stringify([self,players.map(p=>[p.slot,p.kind,p.nickname,Identity.color(p)])]);
+    const signature=JSON.stringify([self,players.map(p=>[p.slot,p.kind,p.nickname,p.titleId,Identity.color(p)])]);
     if(signature===lastRoster)return;
     lastRoster=signature;
     const table=byId('netPlayers'), fragment=document.createDocumentFragment();
@@ -264,7 +296,7 @@ const Lobby = (() => {
       icon.width=icon.height=44;
       icon.dataset.glyph=member && Expedition.classes[member.kind]?member.kind:'runes';
       icon.setAttribute('aria-hidden','true');
-      title.textContent=member?member.nickname:'空席';
+      if(member)Identity.writeName(title,member);else title.textContent='空席';
       subtitle.textContent=member?(Expedition.classes[member.kind]?.name||'法师'):'等待好友加入';
       type.textContent=member?(slot===0?'房主':'队员')+(slot===self?' · 你':''):'';
       if(member)row.style.setProperty('--member-tone',Identity.color(member));
@@ -281,6 +313,7 @@ const Lobby = (() => {
     const busy=pending || room.status==='connecting';
     const guest=connected && !host;
     renderMap(connected?room.mapId:hooks.getMap?.(),guest,busy);
+    renderHeat(connected?room.heat:hooks.getHeat?.(),guest||busy);
     renderRematch(hooks.game?.(),room);
     const count=players.length;
     const current=hooks.getKind?.() || 'fire';
@@ -330,7 +363,8 @@ const Lobby = (() => {
     const diagnostic=byId('netDiagnostic');
     if(busy||connected)localCheck=null;
     byId('netRTCCheck').disabled=busy||connected;
-    setText(diagnostic,localCheck?.message || room.diagnostic || '等待创建或加入房间。');
+    const connectionText=localCheck?.message || room.diagnostic || '等待创建或加入房间。';
+    if(diagnostic.textContent!==connectionText)Identity.writeNotice(diagnostic,connectionText);
     diagnostic.parentElement.dataset.state=localCheck?(localCheck.ok?'ready':'error'):
       room.error?'error':busy?'connecting':connected?'ready':'idle';
     footerMessage(localCheck?'':room.error || message || (connected && host?'将邀请链接发给好友，即可加入。':''));
@@ -459,6 +493,7 @@ const Lobby = (() => {
   }
   function bind(callbacks) {
     hooks=callbacks;
+    bindHeat();
     for(const id of ['menuMap','netMap']){
       const select=byId(id);
       const options=Object.entries(MapThemes.defs).map(([key,map])=>{
@@ -481,6 +516,11 @@ const Lobby = (() => {
       if(!byId('endRematch').hidden&&room.role==='host')hooks.onRematch?.();
     });
     Identity.bind([byId('menuNickname'),byId('netNickname')],Net.rename);
+    document.addEventListener('arcane-title-change',()=>{
+      if(room.role!=='solo')Net.profile(myProfile());
+      const g=hooks.game?.(),actor=g?.team?.find(a=>a.id===0);
+      if(actor&&!g.online){actor.titleId=Identity.equipped();Expedition.register(g,actor);}
+    });
     byId('netFriendlyFire').addEventListener('click',()=>Net.setFriendlyFire(!room.friendlyFire));
     byId('onlineBtn').addEventListener('click',open);
     byId('netLobbyClose').addEventListener('click',close);
@@ -579,7 +619,7 @@ const Online = (() => {
     a.draftCredits=completed;
   }
   function refreshBoard(g,broadcast=true){
-    const players=Net.info().players.map(({slot,nickname,kind})=>({slot,nickname,kind}));
+    const players=Net.info().players.map(({slot,nickname,kind,titleId})=>({slot,nickname,kind,titleId}));
     const ready=players.map(p=>p.slot).filter(id=>readySlots.has(id));
     g.rematch={revision:++rematchRevision,players,ready};
     hooks.onRematch?.(g.rematch);
@@ -611,6 +651,7 @@ const Online = (() => {
     run=++generation;g.runId=run;g.selfId=0;
     const room=Net.info(),people=room.players;
     g.mapId=room.mapId||'forest';
+    g.heat=Heat.normalize(room.heat);
     g.bossDraftsCompleted=0;g.rematch=null;
     g.friendlyFire=room.friendlyFire;
     g.team=g.team.filter(a=>people.some(p=>p.slot===a.id));
@@ -623,8 +664,8 @@ const Online = (() => {
     }
     World.rebalance(g);
   }
-  function announceRun(g,slot,eligible=true){
-    Net.send('run',{run,eligible,frame:Snapshots.pack(g)},slot);
+  function announceRun(g,slot,eligible=true,returningActor=null){
+    Net.send('run',{run,eligible,frame:Snapshots.pack(g,returningActor,slot)},slot);
   }
   function setCallout(g,actor,id){
     if(!actor||g.mode!=='game'||!validCallout(id))return false;
@@ -637,7 +678,7 @@ const Online = (() => {
     const g=activeHost(), a=member(g,slot);
     if(!a?.human||!setCallout(g,a,id))return false;
     Net.send('callout',{run,slot,id,owner:a.participantId,until:a.calloutUntil});
-    announce(g,a.nickname+' · '+calloutText[id]);
+    announce(g,Identity.name(a)+' · '+calloutText[id]);
     return true;
   }
   function signal(id){
@@ -648,7 +689,7 @@ const Online = (() => {
     }
     if(info.role==='host'&&g.online)return hostCallout(0,id);
     if(!setCallout(g,g.team[0],id))return false;
-    announce(g,(g.team[0].nickname||Identity.get())+' · '+calloutText[id]);
+    announce(g,Identity.name(g.team[0],Identity.get())+' · '+calloutText[id]);
     return true;
   }
   function hostMode(g,mode){
@@ -911,7 +952,7 @@ const Online = (() => {
         const record=lookupReturn(key);
         if(g.mode==='over'){
           const eligible=finishers.has(key);
-          refreshBoard(g);announceRun(g,slot,eligible);
+          refreshBoard(g);announceRun(g,slot,eligible,finishers.get(key));
           return;
         }
         const existing=member(g,slot);
@@ -936,7 +977,7 @@ const Online = (() => {
         if(!handshakeRetry||(!existing&&!record)){
           actor.dropX=actor.x;actor.dropY=actor.y;actor.dropUntil=g.time+3;
           if(actor.hp>0)actor.invuln=Math.max(3,actor.invuln||0);
-          announce(g,'【'+actor.nickname+'】已空降支援！');
+          announce(g,(actor.titleId?Identity.name(actor):'【'+actor.nickname+'】')+'已空降支援！');
         }
         announceRun(g,slot);
         if(barrier){
@@ -969,7 +1010,7 @@ const Online = (() => {
         }
         if(barrier){barrier.cards.delete(slot);barrier.picks.delete(slot);barrier.revs.delete(slot);}
         World.rebalance(g);
-        announce(g,(nickname||actor.nickname)+' 已离开战斗');
+        announce(g,Identity.name(actor,nickname)+' 已离开战斗');
         if(Sim.wiped(g)){clearBarrier();hooks.onWipe();return;}
         if(barrier)updateBarrier(g);
       },
@@ -1198,9 +1239,9 @@ const Spectate = (() => {
   function show(self,target){
     if(!bar)return;
     if(!target){if(!bar.hidden)bar.hidden=true;return;}
-    const name='正在观战：【'+actorLabel(target)+'】';
+    const name='正在观战：'+(target.titleId?actorLabel(target):'【'+actorLabel(target)+'】');
     if(label.textContent!==name){
-      label.textContent=name;
+      Identity.writeNotice(label,name);
       label.title=name;
       bar.style.setProperty('--watch-color',Identity.color(target));
     }
@@ -1327,7 +1368,7 @@ const pointer = {x:0,y:0,valid:false};
 const controls = {muted:false,ffEnabled:false,ffPercent:15,auto:true};
 let selectedClass='fire', G, choices=[], toastTimeout=0, lastHUD=0, lastBuildKey='', buffered=0;
 let lastTime=performance.now(), menuSeconds=0;
-let selectedVariant='classic', selectedMap='forest', frameHandle=0, readingCodex=false, resumeAfterCodex=false;
+let selectedVariant='classic', selectedMap='forest', selectedHeat=0, frameHandle=0, readingCodex=false, resumeAfterCodex=false;
 let roomView={role:'solo',status:'idle',self:0,players:[]};
 let guestPhase='menu', guestInspect=false, activeGuestRun=0, heardSound=0;
 let hostAwayPause=false;
@@ -1337,7 +1378,7 @@ const remoteSoundTypes=new Set(['missile','lightning','meteor','ice','laser','hi
 function guest(){return roomView.role==='client';}
 function localActor(){return G.team.find(a=>a.id===(G.selfId||0));}
 function actorLabel(a) {
-  return a.nickname || (a.id===0?Identity.get():classes[a.kind].name);
+  return Identity.name(a,a.id===0?Identity.get():classes[a.kind].name);
 }
 function htmlText(text){
   return String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1350,7 +1391,7 @@ function battleNotice(g,text){
   if(feed.length>4)feed.shift();
 }
 function myProfile() {
-  return {kind:selectedClass,nickname:Identity.get(),talents:Talents.profile(),palette:Object.fromEntries(Object.keys(Combat.spells).map(id=>[id,Palette.get(id)]))};
+  return {kind:selectedClass,nickname:Identity.get(),titleId:Identity.equipped(),talents:Talents.profile(),palette:Object.fromEntries(Object.keys(Combat.spells).map(id=>[id,Palette.get(id)]))};
 }
 function changeClass(kind) {
   if(G.mode!=='menu'||!classes[kind])return;
@@ -1360,7 +1401,7 @@ function changeClass(kind) {
 }
 function updateRoom(info) {
   roomView=info;
-  if(G?.mode==='menu')G.mapId=menuMap();
+  if(G?.mode==='menu'){G.mapId=menuMap();G.heat=menuHeat();}
   Lobby.render(info);
   if(G?.mode==='menu')G.lobbyRoster=info.status==='ready'?info.players:[];
   if(G)syncControls();
@@ -1370,6 +1411,15 @@ function updateRoom(info) {
 }
 function menuMap() {
   return MapThemes.normalize(roomView.status==='ready'?roomView.mapId:selectedMap);
+}
+function menuHeat(){
+  return roomView.status==='ready'?Heat.normalize(roomView.heat):selectedHeat;
+}
+function selectHeat(mask){
+  if(G?.mode!=='menu'||guest()||roomView.status==='connecting'||!Heat.valid(mask))return;
+  if(roomView.role==='host'&&!Net.setHeat(mask))return;
+  selectedHeat=mask;
+  G.heat=mask;
 }
 function selectMap(id) {
   if(G?.mode!=='menu'||guest()||roomView.status==='connecting'||!Object.hasOwn(MapThemes.defs,id))return;
@@ -1381,7 +1431,7 @@ function selectMap(id) {
 
 function newState(mode) {
   const cx=1600, cy=1200;
-  return {...Expedition.fresh(),mode,variant:selectedVariant,mapId:menuMap(),selected:selectedClass,time:0,w:3200,h:2400,team:[],enemies:[],gems:[],zones:[],
+  return {...Expedition.fresh(),mode,variant:selectedVariant,mapId:menuMap(),heat:menuHeat(),selected:selectedClass,time:0,w:3200,h:2400,team:[],enemies:[],gems:[],zones:[],
     shots:[],fx:[],texts:[],scorches:[],beamFx:[],events:[],chests:[],relics:[],
     stats:{damage:0,friendly:0,kills:0,bosses:0,reactions:0,rescues:0,escorts:0},level:1,xp:0,need:World.nextLevelXp(1),freePicks:0,upgradeSource:'xp',threatLevel:1,cam:{x:cx,y:cy},
     startBest:Scores.best,nextScoreSave:5,
@@ -1435,7 +1485,7 @@ function setMode(mode) {
 
 function toast(message) {
   const el=$id('toast');
-  el.textContent=message;
+  Identity.writeNotice(el,message);
   el.hidden=false;
   el.classList.remove('hidden');
   el.classList.add('show','visible');
@@ -1488,12 +1538,14 @@ function startRun() {
     }
     G.team=[makeActor(0,selectedClass,1600,1200),makeActor(1,others[0],1545,1240),makeActor(2,others[1],1648,1252)];
     G.team[0].nickname=Identity.get();
+    G.team[0].titleId=Identity.equipped();
     G.team[0].talents=Talents.profile();
     for(const a of G.team.slice(1))a.nickname=classes[a.kind].name+' · AI';
   }
   for(const actor of G.team)applyStartingSpell(actor);
   World.init(G);
   G.team.forEach(a=>Expedition.register(G,a));
+  Haptics.observe(G,0,false);
   Talents.close();
   Lobby.close();Lobby.wait(0,0);
   actions.blink=actions.ult=0;
@@ -1543,12 +1595,14 @@ function finishRun(fromNetwork=false) {
   clearToast();
   const score=Scores.total(G);
   const eligible=G.resultEligible!==false;
+  if(eligible)Achievements.observe(G,localActor(),true);
   if(eligible)Scores.record(score);
   setMode('over');
   Lobby.wait(0,0);
   if(G.online&&roomView.role==='host')Online.hostMode(G,'over');
   showBest();
   $id('endScore').textContent=numLabel(score);
+  $id('endHeat').textContent=Heat.label(G.heat);
   const extracted=G.outcome==='extracted';
   $id('resultTitle').textContent=extracted?'全队撤离成功':G.outcome==='wipe'?'旅团全员倒地':'战斗结算';
   $id('endScreen').dataset.outcome=G.outcome||'retired';
@@ -1574,6 +1628,7 @@ function finishRun(fromNetwork=false) {
   $id('endLevel').textContent=G.level;
   $id('endBoss').textContent=G.stats.bosses;
   renderAwards(G.awards);
+  renderDamageReport(eligible?localActor():null);
   Lobby.renderRematch(G,roomView);
   $id(G.online?'rematchReady':'retryBtn').focus({preventScroll:true});
   refreshHUD(true);
@@ -1588,7 +1643,7 @@ function renderAwards(awards) {
     const item=document.createElement('li'),heading=document.createElement('strong');
     const winners=document.createElement('span'),value=document.createElement('small');
     heading.textContent=title.name;
-    winners.textContent=award.winners.length?award.winners.map(p=>p.nickname).join('、'):'本局无人获奖';
+    Identity.writeNotice(winners,award.winners.length?award.winners.map(p=>Identity.name(p)).join('、'):'本局无人获奖');
     const score=award.key==='distance'?(award.value||'<0.1').toLocaleString('zh-CN'):numLabel(award.value);
     value.textContent=award.winners.length?score+' '+title.unit:'—';
     item.dataset.award=award.key;
@@ -1596,6 +1651,41 @@ function renderAwards(awards) {
     rows.push(item);
   }
   $id('awardRows').replaceChildren(...rows);
+}
+
+function renderDamageReport(actor){
+  const details=$id('damageDetails'),rows=$id('damageRows');
+  details.open=false;
+  const metrics=actor?.metrics,total=metrics?.damage||0;
+  $id('personalDamageTotal').textContent=actor?numLabel(total):'候场';
+  const by={...metrics?.damageBySource};
+  const known=Object.values(by).reduce((sum,value)=>sum+value,0);
+  if(total>known)by.other=(by.other||0)+total-known;
+  const items=[];
+  if(total>0){
+    const ids=Expedition.damageIds.filter(id=>by[id]>0||actor.spells?.[id]||id==='reaction');
+    ids.sort((a,b)=>(by[b]||0)-(by[a]||0));
+    // Round by largest remainder so the printed percentages sum to 100.0%.
+    const parts=ids.map(id=>Math.floor((by[id]||0)*1000/total));
+    let remaining=1000-parts.reduce((a,b)=>a+b,0);
+    const order=ids.map((id,i)=>({i,remainder:(by[id]||0)*1000%total})).sort((a,b)=>b.remainder-a.remainder);
+    for(const {i} of order){if(remaining--<=0)break;parts[i]++;}
+    for(let i=0;i<ids.length;i++){
+      const id=ids[i],amount=by[id]||0;
+      const def=Combat.spells[id]||Expedition.damageLabels[id];
+      const name=document.createElement('span'),value=document.createElement('b'),percent=document.createElement('small');
+      const track=document.createElement('div'),bar=document.createElement('i'),item=document.createElement('li');
+      item.dataset.source=id;item.dataset.damage=amount;item.dataset.share=(parts[i]/10).toFixed(1);
+      name.textContent=def.name;value.textContent=numLabel(amount);percent.textContent=item.dataset.share+'%';
+      track.className='damage-track';track.setAttribute('aria-hidden','true');
+      bar.style.width=(amount*100/total)+'%';
+      bar.style.backgroundColor=(Combat.spells[id]||def.spell)?Combat.colorFor(actor,def.spell||id):def.color;
+      track.append(bar);item.append(name,value,percent,track);items.push(item);
+    }
+  }
+  rows.replaceChildren(...items);
+  $id('damageEmpty').hidden=items.length>0;
+  if(!items.length)$id('damageEmpty').textContent=actor?'本局尚未对敌人造成伤害。':'从下一局开始记录个人输出。';
 }
 
 function togglePause() {
@@ -1625,6 +1715,8 @@ function buildRow(icon,color,name,description,badge) {
     '</strong><p>'+description+'</p></div><b>'+badge+'</b></div>';
 }
 function populateBuild() {
+  $id('pauseHeat').textContent=Heat.label(G.heat);
+  $id('pauseHeat').title=Heat.options.filter(o=>G.heat&o.bit).map(o=>o.name+' · '+o.effect).join('；');
   const list=$id('buildList');
   $id('pauseReactionCount').textContent=numLabel(G.stats.reactions);
   const rows=[];
@@ -1834,6 +1926,7 @@ function refreshHUD(force=false) {
   const now=performance.now();
   if(!G.team.length || (!force&&now-lastHUD<(DeviceProfile.mobile?110:95)))return;
   lastHUD=now;
+  if(G.mode!=='over')Achievements.observe(G,localActor());
   refreshRelics();
   const drive=G.overdrive,boosted=Expedition.active(G);
   const overdriveHud=$id('overdriveHud');
@@ -1852,7 +1945,7 @@ function refreshHUD(force=false) {
   const noticeKey=recent.map(n=>n.id+' '+n.text).join('|');
   if(feed.dataset.events!==noticeKey){
     feed.dataset.events=noticeKey;
-    feed.replaceChildren(...recent.map(n=>{const li=document.createElement('li');li.textContent=n.text;return li;}));
+    feed.replaceChildren(...recent.map(n=>{const li=document.createElement('li');Identity.writeNotice(li,n.text);return li;}));
     feed.hidden=!recent.length;
   }
   hudText($id('timer'),timeLabel(G.time));
@@ -1880,7 +1973,7 @@ function refreshHUD(force=false) {
         signal.dataset.recipe=key;
         signal.style.setProperty('--tone',recipe.color);
         $id('reactionSignalName').textContent=recipe.name;
-        $id('reactionPartners').textContent=authors.join(' × ');
+        Identity.writeNotice($id('reactionPartners'),authors.join(' × '));
       }
     }
   }
@@ -1889,8 +1982,9 @@ function refreshHUD(force=false) {
   if(party.children.length!==G.team.length||party.dataset.names!==nameKey) {
     party.dataset.names=nameKey;
     party.innerHTML=G.team.map(a=>'<div class="party-row" style="--tone:'+Identity.color(a)+
-      '"><i class="party-mark"></i><span class="party-name" title="'+htmlText(actorLabel(a)+' · '+classes[a.kind].name)+'">'+htmlText(actorLabel(a))+
+      '"><i class="party-mark"></i><span class="party-name" title="'+htmlText(actorLabel(a)+' · '+classes[a.kind].name)+'">'+
       '</span><span class="party-hp"></span><div class="hp-track"><i></i></div></div>').join('');
+    G.team.forEach((a,i)=>Identity.writeNotice(party.children[i].querySelector('.party-name'),actorLabel(a)));
   }
   G.team.forEach((a,i)=>{
     const row=party.children[i];
@@ -2131,6 +2225,7 @@ function resizeGame() {
 function paintBattlefield() {
   tuneBattlefield(performance.now());
   const t=G.mode==='menu'?menuSeconds:G.time;
+  if(G.mode==='game')Art.updateRadar(G,screenState.width,screenState.height);
   Art.render(gameCtx,screenState.width,screenState.height,G,t);
   if(G.mode!=='menu')drawBlinkTrails(gameCtx);
   if(G.mode==='game'&&!controls.auto&&MobileInput.aim()){
@@ -2151,6 +2246,7 @@ function closePersonalPanels() {
   resumeAfterCodex=false;
   if(CodexBook.isOpen())$id('reactionGuide').close();
   if(Palette.isOpen())Palette.close();
+  Achievements.close();
   Talents.close();
   Lobby.close();
   pressed.clear();
@@ -2195,9 +2291,9 @@ function receiveWorld(s,kind) {
 function setupOnline() {
   Lobby.bind({
     canOpen:()=>G?.mode==='menu',getKind:()=>selectedClass,onKind:changeClass,
-    game:()=>G,getMap:menuMap,onMap:selectMap,onReady:()=>Online.readyNext(),
+    game:()=>G,getMap:menuMap,onMap:selectMap,getHeat:menuHeat,onHeat:selectHeat,onReady:()=>Online.readyNext(),
     onRematch:()=>{if(G.mode==='over'&&G.online&&roomView.role==='host')startRun();},
-    onCreate:()=>{Sound.unlock();Music.unlock();return Net.create(myProfile(),selectedMap);},
+    onCreate:()=>{Sound.unlock();Music.unlock();return Net.create(myProfile(),selectedMap,selectedHeat);},
     onJoin:code=>{Sound.unlock();Music.unlock();return Net.join(code,myProfile());},
     onStart:startRun,onLeave:()=>Net.leave()
   });
@@ -2266,13 +2362,18 @@ function frame(now) {
     while(buffered>=1/60&&G.mode==='game'){buffered-=1/60;updateGame(1/60);}
     refreshHUD();
   } else if(G.mode==='menu')menuSeconds+=delta;
+  if(G.team.length){
+    const authoritative=guest()&&Snapshots.latest?.runId===G.runId?Snapshots.latest:G;
+    Haptics.observe(authoritative,G.selfId||0,G.mode==='game'||G.mode==='over');
+  }
   const staticBackdrop=DeviceProfile.mobile && G.mode!=='game' &&
-    (G.mode!=='menu'||Lobby.isOpen()||Palette.isOpen()||Talents.isOpen());
+    (G.mode!=='menu'||Lobby.isOpen()||Palette.isOpen()||Talents.isOpen()||Achievements.isOpen());
   if(!staticBackdrop||sceneDirty)paintBattlefield();
   nextFrame();
 }
 
 function bindGameUI() {
+  Achievements.init();
   Spectate.bind(()=>G,()=>{MobileInput.reset(true);pressed.clear();});
   MobileInput.bind({canPlay:()=>G?.mode==='game'&&localActor()?.hp>0&&!readingCodex&&!document.hidden,
     getAuto:()=>controls.auto,setAuto,blink:startBlink,ultimate:startUltimate,onAim:()=>{pointer.valid=false;}});
@@ -2350,6 +2451,16 @@ function bindGameUI() {
     Sound.unlock();Sound.mute(controls.muted);syncControls();
     if(!controls.muted)Sound.play('select');
   });
+  const vibration=$id('hapticsBtn');
+  function syncHaptics(){
+    vibration.setAttribute('aria-pressed',String(Haptics.enabled));
+    vibration.title=Haptics.enabled?'震动已开启，点击关闭':'震动已关闭，点击开启';
+  }
+  vibration.addEventListener('click',()=>{
+    Haptics.setEnabled(!Haptics.enabled);
+    syncHaptics();
+  });
+  syncHaptics();
   $id('bgmBtn').addEventListener('click',()=>{
     Music.unlock();
     Music.setEnabled(!Music.enabled);
@@ -2412,7 +2523,7 @@ function bindGameUI() {
     arena.focus({preventScroll:true});
   });
   document.addEventListener('keydown',e=>{
-    if(Lobby.isOpen()||Palette.isOpen()||Talents.isOpen()||readingCodex||CodexBook.isOpen())return;
+    if(Lobby.isOpen()||Palette.isOpen()||Talents.isOpen()||Achievements.isOpen()||readingCodex||CodexBook.isOpen())return;
     if(e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.code==='KeyG'&&!e.repeat&&!e.target.matches('input')&&['game','menu','pause'].includes(G.mode)){
       e.preventDefault();CodexBook.open();return;
@@ -2459,6 +2570,7 @@ function bindGameUI() {
   window.addEventListener('blur',suspend);
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
+      Haptics.reset();
       checkpointScore();suspend();
       if(G.online&&roomView.role==='host'&&G.mode==='game'){
         hostAwayPause=true;togglePause();

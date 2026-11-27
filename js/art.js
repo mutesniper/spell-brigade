@@ -709,19 +709,28 @@ const Art = (() => {
     c.restore();
   }
   function nameplate(c,a,placed) {
-    const text=heroName(a),ink=heroInk(a),down=a.downed||a.hp<=0;
+    const text=heroName(a),prefix=Identity.prefix(a),ink=heroInk(a),down=a.downed||a.hp<=0;
     c.save();c.font='bold 12px "Microsoft YaHei UI",system-ui,sans-serif';
-    const width=Math.max(46,Math.ceil(c.measureText(text).width)+14);
+    const tagW=prefix?c.measureText(prefix).width:0,nameW=c.measureText(text).width;
+    const maxText=mobile?142:184,stack=Boolean(prefix&&tagW+nameW>maxText);
+    const labelWidth=Math.min(maxText,stack?Math.max(tagW,nameW):tagW+nameW);
+    const width=Math.max(46,Math.ceil(labelWidth)+14),extra=stack?13:0;
     let y=a.y-(down?33:63);
     const x=a.x-width/2;
     for(let i=0;i<placed.length;i++){
-      if(placed.some(b=>x<b.x+b.w+2&&x+width>b.x-2&&y+4>b.y-17&&y-16<b.y+4))y-=22;
+      if(placed.some(b=>x<b.x+b.w+2&&x+width>b.x-2&&y+4>b.top-2&&y-16-extra<b.y+4))y-=22+extra;
     }
-    placed.push({x,y,w:width});
-    c.fillStyle='#161522e8';c.fillRect(x,y-15,width,20);
-    c.strokeStyle=ink;c.globalAlpha=.8;c.lineWidth=.9;c.strokeRect(x+.5,y-14.5,width-1,19);c.globalAlpha=1;
-    c.textAlign='center';c.textBaseline='middle';c.lineWidth=2.5;c.strokeStyle='#151322';
-    c.strokeText(text,a.x,y-7);c.fillStyle='#fff9ed';c.fillText(text,a.x,y-7);
+    placed.push({x,y,w:width,top:y-15-extra});
+    c.fillStyle='#161522e8';c.fillRect(x,y-15-extra,width,20+extra);
+    c.strokeStyle=ink;c.globalAlpha=.8;c.lineWidth=.9;c.strokeRect(x+.5,y-14.5-extra,width-1,19+extra);c.globalAlpha=1;
+    c.textAlign=stack||!prefix?'center':'left';c.textBaseline='middle';c.lineWidth=2.5;c.strokeStyle='#151322';
+    const start=a.x-labelWidth/2;
+    if(prefix){
+      const tagX=stack?a.x:start,tagY=y-7-extra;
+      c.strokeText(prefix,tagX,tagY,maxText);c.fillStyle='#f4cf79';c.fillText(prefix,tagX,tagY,maxText);
+    }
+    const nameX=stack||!prefix?a.x:start+tagW;
+    c.strokeText(text,nameX,y-7,maxText);c.fillStyle='#fff9ed';c.fillText(text,nameX,y-7,maxText);
     const fraction=bound(a.hp/Math.max(1,a.maxHp),0,1);
     c.fillStyle='#514955';c.fillRect(x+3,y+1,width-6,2);
     c.fillStyle=fraction<.3?'#ff8396':'#9be2bc';c.fillRect(x+3,y+1,(width-6)*fraction,2);
@@ -871,22 +880,117 @@ const Art = (() => {
   const callouts=['','集合!','小心友伤!','救命!','漂亮!'];
   const uiFont='600 12px "Microsoft YaHei UI",system-ui,sans-serif';
   let hudCache=null;
+  // Prefer the lower right. A panel edge is also a candidate on small phones.
+  // Computing this with the existing HUD cache avoids layout reads every frame.
+  function radarSlot(w,top,bottom,blocks,rightEdge,touch){
+    const gap=6,left=touch?Math.ceil(w/2)+2:gap;
+    const sizes=touch?[92,88,76,64]:[104,92,76];
+    for(const size of sizes){
+      const right=rightEdge-size,base=bottom-size-gap,first=top+gap;
+      if(right<left||base<first)continue;
+      const xs=new Set([right,left]),ys=new Set([base,first]);
+      for(const b of blocks){
+        xs.add(Math.floor(b.x-size-gap));xs.add(Math.ceil(b.x+b.w+gap));
+        ys.add(Math.floor(b.y-size-gap));ys.add(Math.ceil(b.y+b.h+gap));
+      }
+      let best=null,score=Infinity;
+      for(const x of xs){
+        if(x<left||x>right)continue;
+        for(const y of ys){
+          if(y<first||y>base)continue;
+          const cost=(right-x)**2*1.5+(base-y)**2;
+          if(cost>=score)continue;
+          if(blocks.some(b=>x+size+gap>b.x&&x<b.x+b.w+gap&&y+size+gap>b.y&&y<b.y+b.h+gap))continue;
+          best={x,y,w:size,h:size};score=cost;
+          if(!cost)return best;
+        }
+      }
+      if(best)return best;
+    }
+    return null;
+  }
   function hudSpace(w,h) {
     const now=performance.now();
     if(hudCache && hudCache.w===w && hudCache.h===h && now-hudCache.at<150)return hudCache;
-    let top=0,bottom=h;
+    let top=0,bottom=h,rightEdge=w-10,radar=null;
     const blocks=[];
     if(typeof document!=='undefined' && document.querySelectorAll){
-      for(const el of document.querySelectorAll('.topbar,.controls-bar,.hud-left-stack > *,.hud-center-stack > *,.hud-right-stack > *,.hud-build,.abilities,.xp-wrap,#touchPad,#touchAim,.touch-actions,#spectateBar,#toast')){
+      for(const el of document.querySelectorAll('.topbar,.controls-bar,.hud-left-stack > *,.hud-center-stack > *,.hud-right-stack > *,.hud-build,.abilities,.xp-wrap,#touchPad,#touchAim,.touch-actions,#spectateBar,#toast,#achievementBanner,#relicTip,#tacticMenu[open] .signal-options,#ffPanel,#bgmLevelPanel')){
         const r=el.getBoundingClientRect();
         if(!r.width||!r.height)continue;
         if(el.matches('.topbar'))top=Math.max(top,r.bottom);
         else if(el.matches('.controls-bar'))bottom=Math.min(bottom,r.top);
-        else blocks.push({x:r.left,y:r.top,w:r.width,h:r.height});
+        else {
+          blocks.push({x:r.left,y:r.top,w:r.width,h:r.height});
+          if(el.id==='touchAim')rightEdge=Math.min(rightEdge,Math.floor(r.right));
+        }
+      }
+      if(document.body?.dataset.mode==='game'){
+        radar=radarSlot(w,top,bottom,blocks,rightEdge,DeviceProfile.touch);
+        if(radar)blocks.push(radar);
       }
     }
     const pad=21;
-    return hudCache={at:now,w,h,top,bottom,blocks,left:pad,right:w-pad,upper:top+pad,lower:bottom-pad};
+    return hudCache={at:now,w,h,top,bottom,blocks,radar,left:pad,right:w-pad,upper:top+pad,lower:bottom-pad};
+  }
+  let radarCanvas,radarContext,radarLastPaint=-Infinity,radarRun,radarBox='';
+  function updateRadar(g,w,h){
+    const now=performance.now();
+    if(now-radarLastPaint<125&&radarRun===g.rewardKey&&hudCache?.w===w&&hudCache?.h===h)return;
+    radarLastPaint=now;radarRun=g.rewardKey;
+    radarCanvas??=document.getElementById('tacticalRadar');
+    if(!radarCanvas)return;
+    const box=hudSpace(w,h).radar;
+    if(!box){radarCanvas.removeAttribute('data-placed');radarBox='';return;}
+    const stamp=box.x+'/'+box.y+'/'+box.w;
+    if(stamp!==radarBox){
+      radarBox=stamp;
+      radarCanvas.style.transform='translate('+box.x+'px,'+box.y+'px)';
+      radarCanvas.style.width=radarCanvas.style.height=box.w+'px';
+      radarCanvas.dataset.placed='';
+    }
+    radarContext??=radarCanvas.getContext('2d');
+    const c=radarContext;
+    if(!c||!(g.w>0&&g.h>0))return;
+    c.clearRect(0,0,104,104);
+    ellipse(c,52,52,50,50,'#151421b8','#a3a6aaad',1);
+    ellipse(c,52,52,45.5,45.5,null,'#aca8c12d',1);
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2,dx=Math.cos(a),dy=Math.sin(a);
+      line(c,[52+dx*46.5,52+dy*46.5,52+dx*50,52+dy*50],'#d3ceb7b3',1.4);
+    }
+    // Fit the entire rectangular battlefield into the circle without changing
+    // its aspect ratio. Every team sees the same north-up world coordinates.
+    const scale=84/Math.hypot(g.w,g.h);
+    const left=52-g.w*scale/2,top=52-g.h*scale/2;
+    c.strokeStyle='#b5acb644';c.lineWidth=.75;c.strokeRect(left,top,g.w*scale,g.h*scale);
+    const x=o=>left+o.x*scale,y=o=>top+o.y*scale;
+    for(const e of g.events){
+      ellipse(c,x(e),y(e),4.3,4.3,null,e.kind==='extraction'?'#78f2ae':'#eac27a',1.6);
+    }
+    for(const chest of g.chests)if(!chest.claimed)ellipse(c,x(chest),y(chest),2.3,2.3,'#ffe35d','#29231c',.7);
+    // Only this low-rate marker pass examines the enemy list. Common enemies
+    // do not generate marker objects, draw calls, trails, or particles.
+    for(const e of g.enemies){
+      if(e.kind==='boss'&&e.hp>0)ellipse(c,x(e),y(e),3.8,3.8,'#ff6475','#341929',1);
+    }
+    const selfId=g.selfId??0;
+    for(const a of g.team){
+      if(a.id===selfId)continue;
+      if(a.hp<=0){
+        const px=x(a),py=y(a);
+        c.globalAlpha=.64+.36*(1+Math.sin(g.time*6))/2;
+        line(c,[px-3.5,py,px+3.5,py],'#85fff3',2);
+        line(c,[px,py-3.5,px,py+3.5],'#85fff3',2);
+        c.globalAlpha=1;
+      }else ellipse(c,x(a),y(a),2.8,2.8,palettes[a.kind]?.hi||'#d4a7ff','#231d2a',.8);
+    }
+    const self=g.team.find(a=>a.id===selfId);
+    if(self){
+      c.save();c.translate(x(self),y(self));c.rotate(self.facing||0);
+      poly(c,[5.2,0,-3.5,-3.5,-2,0,-3.5,3.5],'#fffdf0',self.hp<=0?'#6ef4ed':'#201c2a',1);
+      c.restore();
+    }
   }
   const bound=(n,min,max)=>Math.max(min,Math.min(max,n));
   function overlapArea(a,b) {
@@ -1196,7 +1300,7 @@ const Art = (() => {
     else{crystal(c,0,4,.65,p);star(c,7,-7,2,p.lite)}
     c.restore();
   }
-  return {render,mage,emblem};
+  return {render,mage,emblem,updateRadar};
 })();
 
 const Palette = (() => {

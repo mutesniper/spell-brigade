@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#16131f">
   <title>奥术旅团：友伤狂潮</title>
-  <link rel="icon" href="data:,">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <template id="pwaManifest"><link rel="manifest" href="manifest.json"></template>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
   <script src="js/core.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -22,6 +27,7 @@
       <section id="ffPanel" class="ff-panel hidden" aria-label="友军火力设置"><div class="ff-line"><strong>友军火力</strong><label class="switch"><input type="checkbox" id="ffSwitch" aria-label="开启友军火力"><span></span></label></div><label for="ffRatio" class="ff-line"><span>误伤比例</span><b id="ffValue">15%</b></label><input id="ffRatio" type="range" min="0" max="30" step="1" value="15" aria-label="误伤比例"></section>
     </div>
     <button type="button" class="tool-btn square" id="soundBtn" title="音效静音" aria-label="音效静音" aria-pressed="false"><span data-icon="sound" class="icon sound-on"></span><span data-icon="muted" class="icon sound-off"></span></button>
+    <button type="button" id="hapticsBtn" class="tool-btn square" title="震动已开启" aria-label="战斗震动" aria-pressed="true"><span class="icon" data-icon="haptics"></span></button>
     <div class="music-tools" role="group" aria-label="背景音乐控制">
       <button type="button" id="bgmBtn" class="tool-btn" aria-pressed="true" aria-label="切换背景音乐" title="切换背景音乐"><span class="icon" data-icon="music"></span><span class="bgm-text">BGM</span></button>
       <details id="bgmMixer"><summary title="调整背景音乐音量" aria-label="调整背景音乐音量" aria-controls="bgmLevelPanel"><span class="icon" data-icon="mix"></span></summary></details>
@@ -82,6 +88,7 @@
     </div>
     <button id="netFriendlyFire" type="button" role="switch" aria-checked="false">友军伤害：关闭（纯合作）</button>
     <div class="map-choice room-map"><label for="netMap">战场地图</label><select id="netMap" aria-describedby="netMapHint"></select><p id="netMapHint"></p></div>
+    <details class="heat-picker" id="netHeat"><summary>挑战词条 <span id="netHeatSummary"></span></summary><fieldset aria-label="房主设置挑战词条"></fieldset></details>
     <div class="net-roster-heading"><h3>出战小队</h3><span id="netHumanCount"></span></div>
     <ul id="netPlayers" class="net-players" aria-label="已连接的真人玩家"></ul>
     <div class="net-launch"><button type="button" id="netBegin" class="primary"><span class="icon" data-icon="swords" aria-hidden="true"></span>开始联机战斗</button><span id="netAwaitHost" hidden>已就绪，等待房主开始战斗</span></div>
@@ -92,7 +99,7 @@
 <main id="menu" class="menu">
   <div class="lobby-scene">
     <section class="hero-title"><div class="eyebrow"><i></i> FRIENDLY FIRE FRENZY</div><h1>友伤狂潮<span>.</span></h1><p><span id="squadCaption">三人法师小队</span> <b>／</b> 弹幕生存</p>
-      <div class="lobby-history"><span class="best-readout"><span id="lobbyBestLabel">本地最高分</span> <b id="lobbyBest">0</b></span><button type="button" id="onlineBtn" class="guide-link online-link" aria-haspopup="dialog" aria-controls="onlineLobby"><span class="icon" data-icon="party" aria-hidden="true"></span><strong>联机大厅</strong></button><button type="button" id="lobbyGuideBtn" class="guide-link" aria-haspopup="dialog" aria-controls="reactionGuide">奥术图鉴 <span aria-hidden="true">↗</span></button><button type="button" id="talentsBtn" class="guide-link talent-link" aria-haspopup="dialog" aria-controls="talentsDialog"><span class="icon" data-icon="runes" aria-hidden="true"></span>奥术天赋</button></div>
+      <div class="lobby-history"><span class="best-readout"><span id="lobbyBestLabel">本地最高分</span> <b id="lobbyBest">0</b></span><button type="button" id="onlineBtn" class="guide-link online-link" aria-haspopup="dialog" aria-controls="onlineLobby"><span class="icon" data-icon="party" aria-hidden="true"></span><strong>联机大厅</strong></button><button type="button" id="lobbyGuideBtn" class="guide-link" aria-haspopup="dialog" aria-controls="reactionGuide">奥术图鉴 <span aria-hidden="true">↗</span></button><button type="button" id="talentsBtn" class="guide-link talent-link" aria-haspopup="dialog" aria-controls="talentsDialog"><span class="icon" data-icon="runes" aria-hidden="true"></span>奥术天赋</button><button type="button" id="achievementsBtn" class="guide-link talent-link" aria-haspopup="dialog" aria-controls="achievementsDialog">成就墙</button></div>
     </section>
     <div class="field-caption"><span class="caption-bar"></span><span><small>BATTLEFIELD</small><strong id="menuMapName">遗忘林地</strong></span></div>
     <div class="field-index" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -115,12 +122,14 @@
       <p id="variantHint"><span class="classic-hint">每 2 分钟遭遇领主。存活 10 分钟后，全队到中央守门 20 秒撤离。</span><span class="abyss-hint">每 30 秒开启新波次，随机更替全局词缀。</span></p>
     </section>
     <div class="map-choice menu-map"><label for="menuMap">战场地图</label><select id="menuMap" aria-describedby="menuMapHint"></select><p id="menuMapHint"></p></div>
+    <details class="heat-picker" id="menuHeat"><summary>挑战词条 <span id="menuHeatSummary"></span></summary><fieldset aria-label="选择出战挑战词条"></fieldset></details>
     <div class="roster-bottom"><div class="party-note"><span class="icon" data-icon="party"></span><span>出战小队</span><b id="squadFormation">1 玩家 <i>+</i> 2 AI</b></div>
     <button type="button" id="startBtn" class="primary" title="进入战场（Enter）"><span class="icon" data-icon="swords"></span><strong>进入战场</strong><span class="icon arrow" data-icon="arrow"></span></button></div>
   </aside>
 </main>
 <footer class="controls-bar"><span class="touch-guide"><span class="icon" data-icon="crosshair"></span> 左半屏按住滑动 · 右摇杆瞄准 · 点击闪烁</span><div class="control-title"><span class="icon" data-icon="keyboard"></span> 操作</div><div class="key-tip"><kbd>WASD</kbd> 移动</div><div class="key-tip"><kbd>SPACE</kbd> 闪烁</div><div class="key-tip"><span class="icon" data-icon="mouse"></span> 鼠标瞄准</div><div class="key-tip"><kbd>Q</kbd> 大招</div><div class="key-tip"><kbd>F</kbd> 自动瞄准</div><div class="key-tip"><kbd>1–4</kbd> 战术信号</div><div class="key-tip"><kbd>ESC</kbd> 暂停</div><div class="key-tip codex-tip"><kbd>G</kbd> 图鉴</div><span class="footer-brand"><i></i> ARCANE BRIGADE</span></footer>
 <div id="hud" class="hud hidden">
+  <canvas id="tacticalRadar" width="104" height="104" role="img" aria-label="战术雷达：队友、领主、地图事件、撤离阵与宝箱"></canvas>
   <div class="hud-top">
     <div class="hud-left-stack">
       <section class="hud-party panel"><div class="panel-title"><span class="icon" data-icon="party"></span><b>旅团小队</b><small>SQUAD</small></div><div id="partyRows"></div></section>
@@ -173,12 +182,13 @@
     <section id="codexPanel-reactions" role="tabpanel" aria-labelledby="codexTab-reactions" tabindex="0" hidden>
       <p class="codex-intro" id="codexMarks"></p><div class="codex-list" id="guideRows"></div>
       <details class="codex-note"><summary>计分规则</summary>
-      <p>每存活 1 秒 +1 分，每次击破 +10 分，每次元素反应 +25 分，击败领主额外 +300 分。</p></details>
+      <p>每存活 1 秒 +1 分，每次击破 +10 分，每次元素反应 +25 分，击败领主额外 +300 分。每项挑战词条再为总得分与本局碎片加成 25%，最终数值向下取整。</p></details>
     </section>
   </div>
 </dialog>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <section id="pauseScreen" class="overlay hidden" aria-label="暂停与当前构筑"><div class="modal pause-modal"><div class="modal-kicker"><span class="icon" data-icon="pause"></span> TACTICAL PAUSE</div><h2>战术暂停</h2><p class="modal-sub">当前法术与旅团附魔</p><div id="buildList" class="build-list"></div>
+  <p id="pauseHeat" class="heat-badge"></p>
   <div class="pause-guide"><button type="button" id="pauseGuideBtn" class="guide-link" aria-haspopup="dialog" aria-controls="reactionGuide">奥术图鉴 <span aria-hidden="true">↗</span></button><span>本局触发 <b id="pauseReactionCount">0</b> 次元素反应</span></div><div class="modal-buttons"><button type="button" id="resumeBtn" class="primary"><strong>继续战斗</strong><span class="icon arrow" data-icon="arrow"></span></button><button type="button" id="quitBtn" class="secondary">结束本局</button></div></div></section>
 <section id="upgradeScreen" class="overlay hidden" aria-label="升级强化选择"><div class="modal choices-modal">
   <div class="modal-kicker"><span class="icon" data-icon="runes"></span> ARCANE AUGMENT</div>
@@ -190,14 +200,27 @@
 </div></section>
 <section id="endScreen" class="overlay hidden" aria-label="战斗结算"><div class="modal end-modal"><div class="modal-kicker"><span class="icon" data-icon="swords"></span> BATTLE REPORT</div><h2><span id="resultTitle">战斗结算</span> <small id="resultVariant" class="result-variant">经典生存</small></h2><div class="report-body"><div class="end-score"><div><span>本局得分</span><strong id="endScore">0</strong></div><div><span id="endBestLabel">本地最高分</span><b id="endBest">0</b></div></div>
   <div id="newBestTag" class="new-best" hidden>刷新最高分</div>
+  <p id="endHeat" class="heat-badge" title="已计入本局得分与碎片奖励"></p>
   <div class="end-stats"><div><span>奥术碎片</span><b id="endShards">—</b></div><div><span>成功救援</span><b id="endRescues">0</b></div><div><span>护送完成</span><b id="endEscorts">0</b></div><div><span>存活时间</span><b id="endTime">00:00</b></div><div><span>元素反应</span><b id="endReactions">0 次</b></div><div><span>旅团总输出</span><b id="endDamage">0</b></div><div><span>友军误伤</span><b id="endFriendly">0</b></div><div><span>怪物击破</span><b id="endKills">0</b></div><div><span>旅团等级</span><b id="endLevel">1</b></div><div><span>领主击破</span><b id="endBoss">0</b></div></div>
   <section class="awards" aria-labelledby="awardsTitle"><h3 id="awardsTitle">本局趣味称号榜</h3><ul id="awardRows"></ul></section>
+  <details id="damageDetails" class="damage-details"><summary>我的法术伤害构成 <span>个人输出 <b id="personalDamageTotal">0</b></span></summary>
+    <p id="damageEmpty">本局尚未对敌人造成伤害。</p><ol id="damageRows"></ol>
+  </details>
   </div><div class="report-actions"><section id="endRematch" aria-labelledby="rematchHeading" hidden>
     <h3 id="rematchHeading">下一局准备</h3>
     <ul id="rematchRoster" aria-label="队友准备状态" aria-live="polite"></ul>
     <div class="rematch-actions"><button type="button" class="secondary" id="rematchReady" aria-pressed="false">准备下一局（已准备 0/0）</button><button type="button" class="primary" id="rematchStart" hidden>全队立即重开</button></div>
   </section>
   <div class="modal-buttons"><button type="button" id="retryBtn" class="primary"><strong>再次出战</strong><span class="icon arrow" data-icon="arrow"></span></button><button type="button" id="menuBtn" class="secondary">职业选择</button></div></div></div></section>
+<dialog id="achievementsDialog" class="talents-dialog achievements-dialog" aria-labelledby="achievementsTitle" aria-describedby="achievementsIntro">
+  <header class="talents-heading">
+    <div><h2 id="achievementsTitle">成就墙</h2><p id="achievementsIntro">达成单局目标可获得碎片与称号。进度显示个人单局最佳记录。</p></div>
+    <button type="button" id="achievementsClose" class="tool-btn square" aria-label="关闭成就墙" autofocus>×</button>
+  </header>
+  <p id="achievementCount" class="achievement-count"></p>
+  <ul id="achievementRows" aria-label="成就与限定称号"></ul>
+</dialog>
+<div id="achievementBanner" class="achievement-banner" role="status" aria-live="polite" hidden></div>
 <dialog id="talentsDialog" class="talents-dialog" aria-labelledby="talentsTitle" aria-describedby="talentsIntro">
   <header class="talents-heading">
     <div><h2 id="talentsTitle"><span class="icon" data-icon="runes" aria-hidden="true"></span>奥术天赋</h2><p id="talentsIntro">消耗碎片永久强化自己的法师，于下次出战生效。</p></div>

@@ -41,9 +41,10 @@ const World = (() => {
 
   function applyEnemyStats(g,e,health) {
     const d=g.worldState, base=species[e.kind];
-    e.maxHp=Math.round(base.hp*d.hpCurve*d.partyHp);
+    const lordBonus=e.kind==='boss'&&(g.heat&Heat.lord)?1.4:1;
+    e.maxHp=Math.round(base.hp*d.hpCurve*d.partyHp*lordBonus);
     e.hp=health>0?Math.max(1,Math.round(health*e.maxHp)):0;
-    e.speed=base.speed*d.speedCurve;
+    e.speed=base.speed*d.speedCurve*((g.heat&Heat.swift)?1.2:1);
     e.dmg=Math.round(base.damage*d.damageCurve);
   }
 
@@ -255,7 +256,15 @@ const World = (() => {
   }
 
   function addXP(g, amount) {
-    g.xp += amount;
+    let grant=amount;
+    if(g.heat&Heat.scarce){
+      // Carry fractional XP across pickups and levels, including merged gems.
+      const hundredths=Math.round(amount*85)+(g.worldState.xpCarry||0);
+      grant=Math.floor(hundredths/100);
+      g.worldState.xpCarry=hundredths-grant*100;
+    }
+    g.xp+=grant;
+    return grant;
   }
 
   function prepareHero(g,h,heal=0) {
@@ -361,13 +370,15 @@ const World = (() => {
       g.events=g.events.filter(ev=>ev!==objective);
       if(g.time<objective.deadline && source==='squad'){
         g.stats.challenges=(g.stats.challenges||0)+1;
-        if(enemy.kind==='treasure')g.stats.kills++;
+        Achievements.teamEvent(g,'challenges');
+        if(enemy.kind==='treasure'){g.stats.kills++;Achievements.teamEvent(g,'kills');}
         awardRelic(g,true);
       }else notice(g,'挑战结束 · '+timedNames[enemy.kind]+'消散了');
       return;
     }
     if(source==='squad'){
       g.stats.kills++;
+      Achievements.teamEvent(g,'kills');
       g.combo.count=(g.time<g.combo.until?g.combo.count:0)+1;
       g.combo.until=g.time+2.5;
     }
@@ -375,7 +386,7 @@ const World = (() => {
       g.bossHazards=g.bossHazards.filter(h=>h.ownerId!==enemy.id);
       for(const z of g.zones)if(z.bossId===enemy.id){z.cancelled=true;z.delay=0;}
       enemy.cast=null;
-      if(source==='squad')g.stats.bosses++;
+      if(source==='squad'){g.stats.bosses++;Achievements.teamEvent(g,'boss',enemy.bossType);}
       const amount=(species.boss.xp+Math.floor(g.time/60)*40)/5;
       for(let i=0;i<5;i++)dropGem(g,enemy,amount,60,true);
       g.chests.push({x:enemy.x,y:enemy.y,r:18,seed:rand(0,tau),boss:true});
@@ -438,12 +449,13 @@ const World = (() => {
 
   function down(a,g) {
     if(!a.downed) {
+      Achievements.feats(a).downs++;
       a.downed=true;a.moving=false;a.glideX=a.glideY=0;
       a.rescuers=0;a.rescueProgress=0;a.reviveLeft=3;
     }
     if(g && !a.downAnnounced) {
       a.downAnnounced=true;
-      notice(g,(a.nickname||'法师')+'倒地 · 进入灵魂法阵救援');
+      notice(g,Identity.name(a,'法师')+'倒地 · 进入灵魂法阵救援');
     }
   }
 
@@ -469,7 +481,7 @@ const World = (() => {
       g.stats.rescues = (g.stats.rescues || 0) + 1;
       for(const h of contributors)if(g.team.includes(h))Expedition.recordRescue(g,h);
       contributors.clear();
-      notice(g,helpers.map(h=>h.nickname||'队友').join('、')+' 救起了 '+(a.nickname||'法师'));
+      notice(g,helpers.map(h=>Identity.name(h,'队友')).join('、')+' 救起了 '+Identity.name(a,'法师'));
       Sound.play('chest');
     }
   }
@@ -624,7 +636,7 @@ const World = (() => {
         if(hero){
           const seal=danger(g,hero,60,1.15,e.dmg*1.12);
           seal.bossId=e.id;
-          notice(g,(hero.nickname||'法师')+' 被裁决者点名 · 避开陨石');
+          notice(g,Identity.name(hero,'法师')+' 被裁决者点名 · 避开陨石');
         }
         e.meteorCd=5.4-e.phase*.35;
       }
@@ -860,10 +872,12 @@ const World = (() => {
         notice(g,'领主宝箱开启 · 全队各获一次免费三选一');
       }else{
         const amount=110+12*Math.min(g.threatLevel,24);
-        addXP(g,amount);
-        toast('宝箱开启 · 全队恢复　经验 +'+amount);
+        const gained=addXP(g,amount);
+        toast('宝箱开启 · '+((g.heat&Heat.noHeal)?'':'全队恢复　')+'经验 +'+gained);
       }
-      for (const h of g.team) if (h.hp > 0) h.hp = Math.min(h.maxHp, h.hp + (chest.boss ? 32 : 20));
+      if(!(g.heat&Heat.noHeal)){
+        for (const h of g.team) if (h.hp > 0) h.hp = Math.min(h.maxHp, h.hp + (chest.boss ? 32 : 20));
+      }
       Sound.play('chest');
     }
     g.chests = g.chests.filter(chest => !chest.claimed);
@@ -912,6 +926,7 @@ const World = (() => {
     if (portal.held >= 20-1e-9) {
       portal.progress = 1;
       g.extracted = true;
+      Achievements.teamEvent(g,'escaped');
       Sound.play('level');
     }
   }
@@ -956,6 +971,7 @@ const Sim = (() => {
     }
     if(!profile)return;
     actor.nickname=profile.nickname||'奥术师';
+    actor.titleId=Identity.titleId(profile.titleId);
     if(changeClass)Combat.changeKind(actor,profile.kind);
     if(changeClass && g.worldState)World.prepareHero(g,actor);
     if(profile.palette) {

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="奥术旅团徽记">
+  <defs>
+    <radialGradient id="field">
+      <stop stop-color="#463c58"/>
+      <stop offset=".72" stop-color="#251e33"/>
+      <stop offset="1" stop-color="#16131f"/>
+    </radialGradient>
+    <linearGradient id="gold" x2=".2" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fffad3"/>
+      <stop offset=".55" stop-color="#efdb93"/>
+      <stop offset="1" stop-color="#c98569"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#field)"/>
+  <g fill="none" stroke-linecap="round">
+    <circle cx="256" cy="256" r="171" stroke="#665472" stroke-width="3"/>
+    <circle cx="256" cy="256" r="157" stroke="#aa8a7d" stroke-width="6" stroke-dasharray="188 59" transform="rotate(-38 256 256)"/>
+    <path d="m256 72 9 18-9 18-9-18zm184 184-18 9-18-9 18-9zM256 440l-9-18 9-18 9 18zM72 256l18-9 18 9-18 9z" fill="#d4b183"/>
+    <path d="m256 116 113 185-45 26-68-118-68 118-45-26Z" fill="url(#gold)"/>
+    <path d="m256 245 40 66-40 72-40-72z" fill="#d9efaa"/>
+    <path d="m256 264 21 46-21 38-21-38z" fill="#4e4654"/>
+    <path d="m180 345 32 16m88 0 32-16" stroke="#9e82ba" stroke-width="7"/>
+  </g>
+</svg>

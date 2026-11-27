@@ -115,6 +115,15 @@ const RelayInvite = (() => {
 
 const initialInvite=RelayInvite.consume();
 
+// A web manifest is fetched through CORS. Keep it inert for standalone file:// play.
+{
+  const manifest=document.getElementById?.('pwaManifest');
+  if(manifest){
+    if(/^https?:$/.test(window.location.protocol))manifest.replaceWith(manifest.content);
+    else manifest.remove();
+  }
+}
+
 const DeviceProfile = (() => {
   const ua=navigator.userAgent||'';
   const points=navigator.maxTouchPoints||0;
@@ -123,6 +132,57 @@ const DeviceProfile = (() => {
   const touch=mobile || points>0 || window.matchMedia?.('(any-pointer: coarse)').matches===true;
   document.documentElement.dataset.mobileGraphics=String(mobile);
   return Object.freeze({mobile,touch,maxDpr:mobile?1.25:2,particleLimit:mobile?120:400});
+})();
+
+const Haptics = (() => {
+  const key='arcane-brigade.haptics.v1';
+  const cues={
+    blink:{pattern:15,gap:140}, reaction:{pattern:22,gap:320},
+    hit:{pattern:30,gap:200}, drive:{pattern:[25,40,35],gap:1000}
+  };
+  let enabled=true, run=null, owner=null, lastBlink=0, lastReaction=0, lastHit=0, lastDrive=0;
+  let quietUntil=0;
+  const nextCue={};
+  try{enabled=localStorage.getItem(key)!=='0';}catch{}
+
+  function stop(){
+    if(quietUntil>performance.now()&&typeof navigator.vibrate==='function'){
+      try{navigator.vibrate(0);}catch{}
+    }
+    quietUntil=0;
+  }
+  function setEnabled(on){
+    enabled=!!on;
+    if(!enabled)stop();
+    try{localStorage.setItem(key,enabled?'1':'0');}catch{}
+  }
+  function pulse(kind,now){
+    if(!enabled||!DeviceProfile.touch||document.hidden||typeof navigator.vibrate!=='function'||
+       navigator.userActivation?.hasBeenActive===false||now<(nextCue[kind]||0))return;
+    if(kind!=='drive'&&now<quietUntil)return;
+    const cue=cues[kind];
+    nextCue[kind]=now+cue.gap;
+    quietUntil=now+(kind==='drive'?185:90);
+    try{navigator.vibrate(cue.pattern);}catch{}
+  }
+  // Compare monotone gameplay counters, never interpolation or keyboard state.
+  // A first snapshot (including a mid-run rejoin) may already carry old events.
+  function observe(g,slot,playing,now=performance.now()){
+    const actor=g?.team?.find(a=>a.id===slot);
+    if(!actor)return;
+    const key=g.rewardKey||g.runId, id=actor.participantId??actor.id;
+    const blink=actor.blinkRevision||0, hit=actor.hurtRevision||0;
+    const reaction=g.stats?.reactions||0, drive=g.overdrive?.activations||0;
+    if(run===key&&owner===id&&playing){
+      if(drive>lastDrive)pulse('drive',now);
+      else if(hit>lastHit)pulse('hit',now);
+      else if(blink>lastBlink)pulse('blink',now);
+      else if(reaction>lastReaction)pulse('reaction',now);
+    }
+    run=key;owner=id;lastBlink=blink;lastHit=hit;lastReaction=reaction;lastDrive=drive;
+  }
+  function reset(){run=null;owner=null;stop();}
+  return {setEnabled,observe,reset,get enabled(){return enabled;}};
 })();
 
 const Identity = (() => {
@@ -164,6 +224,45 @@ const Identity = (() => {
     }while(taken.has(candidate.toLowerCase()));
     return candidate;
   }
+  function titleId(id) {
+    return typeof id==='string'&&id.length<=32&&typeof Achievements!=='undefined'&&Achievements.title(id)?id:'';
+  }
+  function equipped(){return titleId(Achievements.equipped());}
+  function prefix(actor){
+    const id=actor?.titleId;
+    const title=id&&typeof Achievements!=='undefined'&&Achievements.title(id);
+    return title?'【'+title+'】':'';
+  }
+  function name(actor,fallback='旅团法师'){return prefix(actor)+(actor?.nickname||fallback);}
+  // The host assigns the nickname and its collision suffix independently of cosmetics.
+  function writeName(el,actor,trailing=''){
+    const nick=actor.nickname||'旅团法师',tag=prefix(actor);
+    const suffix=nick.match(/\([2-9]\)$/)?.[0]||'';
+    el.replaceChildren();
+    if(tag){
+      const mark=document.createElement('span');
+      mark.className='arcane-prefix';mark.textContent=tag;el.append(mark);
+    }
+    const line=document.createElement('span'),base=document.createElement('span');
+    line.className='arcane-name';base.className='arcane-base';
+    base.textContent=suffix?nick.slice(0,-suffix.length):nick;
+    line.append(base);
+    if(suffix||trailing)line.append(document.createTextNode(suffix+trailing));
+    el.append(line);
+    el.title=tag+nick+trailing;
+  }
+  function writeNotice(el,text){
+    el.replaceChildren();
+    let start=0;
+    for(const match of text.matchAll(/【([^【】]{1,16})】/gu)){
+      if(!Achievements.isTitle(match[1]))continue;
+      el.append(document.createTextNode(text.slice(start,match.index)));
+      const mark=document.createElement('span');
+      mark.className='arcane-prefix';mark.textContent=match[0];el.append(mark);
+      start=match.index+match[0].length;
+    }
+    el.append(document.createTextNode(text.slice(start)));
+  }
   const seatColors=['#ffb56f','#8cdfff','#cab2ff','#8ae0b7'];
   function color(actor) {
     const slot=actor?.slot??actor?.id??0;
@@ -195,7 +294,24 @@ const Identity = (() => {
       input.addEventListener('blur',()=>update(true));
     }
   }
-  return {get,clean,display,available,color,bind};
+  return {get,clean,display,available,color,bind,titleId,equipped,prefix,name,writeName,writeNotice};
+})();
+
+const Heat = (() => {
+  const swift=1, lord=2, scarce=4, noHeal=8;
+  const options=[
+    {bit:swift,name:'疾行怪潮',effect:'怪物移速 +20%'},
+    {bit:lord,name:'领主威压',effect:'领主生命上限 +40%'},
+    {bit:scarce,name:'奥术匮乏',effect:'全队经验收益 −15%'},
+    {bit:noHeal,name:'禁疗试炼',effect:'宝箱与圣光惩戒无法回血'}
+  ];
+  const valid=mask=>Number.isInteger(mask)&&mask>=0&&mask<=15;
+  const normalize=mask=>valid(mask)?mask:0;
+  const count=mask=>options.reduce((n,o)=>n+Number(!!(normalize(mask)&o.bit)),0);
+  const multiplier=mask=>1+count(mask)*.25;
+  const scale=(mask,base)=>Math.floor(base*multiplier(mask));
+  const label=mask=>count(mask)+' 词条 · 难度 ×'+multiplier(mask).toFixed(2);
+  return {swift,lord,scarce,noHeal,options,valid,normalize,count,multiplier,scale,label};
 })();
 
 const Scores = (() => {
@@ -218,7 +334,8 @@ const Scores = (() => {
   }
   function total(g) {
     const s = g.stats;
-    return Math.floor(g.time) + 10 * s.kills + 300 * s.bosses + 25 * (s.reactions || 0);
+    const base=Math.floor(g.time) + 10 * s.kills + 300 * s.bosses + 25 * (s.reactions || 0);
+    return Heat.scale(g.heat,base);
   }
   function record(score) {
     if (!Number.isSafeInteger(score) || score < 0) return best;
@@ -337,21 +454,35 @@ const Talents = (() => {
     const kills=Math.floor(integer(g.stats?.kills)/20);
     const extracted=g.outcome==='extracted';
     const completed=extracted||g.outcome==='wipe';
-    return ticks+kills+(completed?1:0)+(extracted?12:0);
+    return Heat.scale(g.heat,ticks+kills+(completed?1:0)+(extracted?12:0));
   }
   function settle(g,id) {
     if(!validRun(id))return Promise.reject(new Error('结算缺少有效的对局编号。'));
     const earned=reward(g);
     return mutate(()=>{
       const state=read();
-      const duplicate=Object.hasOwn(state.receipts,id);
-      if(!duplicate){
-        state.receipts[id]=earned;
-        state.shards+=earned;
-        write(state);
-      }
+      const duplicate=!credit(state,id,earned);
+      if(!duplicate)write(state);
       refresh(state);
       return {amount:state.receipts[id],balance:state.shards,duplicate,persistent:writable};
+    });
+  }
+  function credit(state,id,amount){
+    if(Object.hasOwn(state.receipts,id))return false;
+    state.receipts[id]=amount;
+    state.shards+=amount;
+    return true;
+  }
+  function updateAchievements(update){
+    return mutate(()=>{
+      const wallet=read();
+      let changed=false;
+      const result=update(
+        id=>Object.hasOwn(wallet.receipts,'achievement:'+id),
+        (id,amount)=>{if(credit(wallet,'achievement:'+id,amount))changed=true;}
+      );
+      if(changed){write(wallet);refresh(wallet);}
+      return result;
     });
   }
   function purchase(id,expectedRank) {
@@ -436,7 +567,7 @@ const Talents = (() => {
     window.addEventListener('storage',e=>{if(e.key===key||e.key===null)refresh();});
     refresh();
   }
-  return {init,profile,balance,settle,purchase,close,open,isOpen:()=>Boolean(dialog?.open)};
+  return {init,profile,balance,settle,purchase,updateAchievements,close,open,isOpen:()=>Boolean(dialog?.open)};
 })();
 
 const Expedition = (() => {
@@ -452,6 +583,14 @@ const Expedition = (() => {
     rescues:{name:'战地救护兵',unit:'次救援'},
     distance:{name:'走位之王',unit:'米'}
   };
+  const damageIds=['missile','nova','ice','lightning','meteor','blade','laser','poison','radiant','totem',
+    'reaction','blink','ultimate','static','other'];
+  const damageKeys=new Set(damageIds);
+  const damageLabels={
+    reaction:{name:'元素反应',color:'#f2c970'},blink:{name:'闪烁余震',spell:'nova'},
+    ultimate:{name:'奥术爆发（大招）',spell:'nova'},static:{name:'静电跑鞋',spell:'lightning'},
+    other:{name:'其他伤害',color:'#bfc5d4'}
+  };
   function fresh(){
     return {overdrive:{charge:0,until:0,activations:0},participants:[],nextParticipant:0,awards:[],decoys:[]};
   }
@@ -460,17 +599,26 @@ const Expedition = (() => {
     let row=a.participantId&&g.participants.find(p=>p.participantId===a.participantId&&p.metrics===a.metrics);
     if(!row){
       a.participantId=++g.nextParticipant;
-      a.metrics={damage:0,reactions:0,rescues:0,distance:0};
+      a.metrics={damage:0,reactions:0,rescues:0,distance:0,damageBySource:{}};
       row={participantId:a.participantId,metrics:a.metrics};
       g.participants.push(row);
     }
     row.nickname=a.nickname||classes[a.kind]?.name||'旅团法师';
+    row.titleId=Identity.titleId(a.titleId);
     row.kind=a.kind;
   }
   function record(g,a,key,amount){
     if(!a||!(amount>0)||!Number.isFinite(amount))return;
     if(!a.metrics)register(g,a);
     if(a.metrics)a.metrics[key]+=amount;
+  }
+  function recordDamage(g,a,amount,id){
+    if(!a||!(amount>0)||!Number.isFinite(amount))return;
+    record(g,a,'damage',amount);
+    if(!a.metrics)return;
+    const by=a.metrics.damageBySource||={};
+    const key=damageKeys.has(id)?id:'other';
+    by[key]=(by[key]||0)+amount;
   }
   function active(g){return (g.overdrive?.until||0)>g.time;}
   function singlePlayer(g){return !g.online||g.team.length===1;}
@@ -482,6 +630,7 @@ const Expedition = (() => {
     bar.charge=0;
     bar.until=g.time+10;
     bar.activations++;
+    Achievements.teamEvent(g,'drives');
     battleNotice(g,'奥术狂热！全队获得 10 秒加速施法');
   }
   function recordReaction(g,first,second){
@@ -529,15 +678,184 @@ const Expedition = (() => {
         const score=p.metrics[key];
         if(score<=0||score<best)continue;
         if(score>best){best=score;winners=[];}
-        winners.push({participantId:p.participantId,nickname:p.nickname,kind:p.kind});
+        winners.push({participantId:p.participantId,nickname:p.nickname,titleId:p.titleId,kind:p.kind});
       }
       const value=key==='distance'?Math.round(best)/10:Math.round(best);
       return {key,value,winners};
     });
   }
-  return {classes,titles,fresh,register,active,addCharge,tick,recordReaction,absorbShield,damageMultiplier,awards,
-    recordDamage:(g,a,n)=>record(g,a,'damage',n),recordWalk:(g,a,n)=>record(g,a,'distance',n),
+  return {classes,titles,damageIds,damageLabels,fresh,register,active,addCharge,tick,recordReaction,absorbShield,damageMultiplier,awards,
+    recordDamage,recordWalk:(g,a,n)=>record(g,a,'distance',n),
     recordRescue:(g,a)=>record(g,a,'rescues',1)};
+})();
+
+const Achievements = (() => {
+  const key='arcane-brigade.achievements.v1';
+  const defs=Object.freeze([
+    ['alchemist','元素宗师','元素炼金师','单局亲自参与 25 次元素反应。',25,8],
+    ['evolution','超频觉醒','超频先驱','将任一 Lv.5 主动法术质变进化。',1,6],
+    ['charger','无伤破锋','破锋者','参与击败铁甲冲锋王，截至击破时本局个人从未倒地。',1,10],
+    ['lastlight','绝境撤离','不灭星火','以低于 25% 的剩余生命成功撤离。',1,12],
+    ['medic','战地天使','战地天使','单局参与完成 3 次队友救援。',3,8],
+    ['trial','满载试炼','深渊行者','开启至少 2 条难度词条并成功撤离。',1,12],
+    ['frenzy','旅团狂热','共鸣之声','单局在场见证 3 次旅团狂热。',3,8],
+    ['hundred','百人斩','百战法师','单局在队期间，旅团击破 100 只怪物。',100,4],
+    ['thousand','千人斩','千军破阵','单局在队期间，旅团击破 1000 只怪物。',1000,15],
+    ['relics','寻宝专家','黄金猎手','单局在队期间，旅团完成 3 次限时挑战。',3,8],
+    ['conqueror','三王终结','裂隙征服者','单局参与击败冲锋王、裂变母体与虚空裁决者。',3,15],
+    ['stride','逐风之旅','逐风者','单局累计移动 600 米。',600,5]
+  ].map(([id,name,title,desc,goal,reward])=>Object.freeze({id,name,title,desc,goal,reward})));
+  const byId=new Map(defs.map(d=>[d.id,d])),titles=new Set(defs.map(d=>d.title));
+  const blank=()=>({v:1,best:{},equipped:''});
+  const bounded=(v,limit)=>Number.isFinite(v)?Math.min(limit,Math.max(0,Math.floor(v))):0;
+  let state=blank(),sessionOnly=false,observed={},pending={},saveTimer=0,bannerTimer=0;
+  let dialog,rows,banner;
+  const queue=[];
+
+  function read(){
+    if(sessionOnly)return state;
+    let raw;
+    try{raw=localStorage.getItem(key);}catch{sessionOnly=true;return state;}
+    const s=blank();
+    if(!raw)return s;
+    try{
+      const data=JSON.parse(raw);
+      if(data?.v!==1)return s;
+      for(const d of defs)s.best[d.id]=bounded(data.best?.[d.id],d.goal);
+      const worn=byId.get(data.equipped);
+      if(worn&&s.best[worn.id]===worn.goal)s.equipped=worn.id;
+    }catch{}
+    return s;
+  }
+  state=read();
+  function progress(d){return state.best[d.id]||0;}
+  function flush(equipment){
+    clearTimeout(saveTimer);saveTimer=0;
+    const changes=pending;
+    pending={};
+    // The wallet lock serializes achievement progress and the matching reward receipt across tabs.
+    // After an interrupted write the next load can recover either record from the other.
+    return Talents.updateAchievements((hasReceipt,award)=>{
+      const s=read(),before=state.equipped,gained=[];
+      let dirty=false;
+      for(const d of defs){
+        const paid=hasReceipt(d.id),previous=s.best[d.id]||0;
+        const next=paid?d.goal:Math.max(previous,changes[d.id]||0);
+        if(next!==previous){s.best[d.id]=next;dirty=true;}
+        if(next===d.goal&&!paid){
+          award(d.id,d.reward);
+          if(previous<d.goal)gained.push(d);
+        }
+      }
+      if(equipment!==undefined){
+        const d=byId.get(equipment);
+        if((equipment===''||(d&&s.best[d.id]===d.goal))&&equipment!==s.equipped){
+          s.equipped=equipment;dirty=true;
+        }
+      }
+      if(dirty&&!sessionOnly){
+        try{localStorage.setItem(key,JSON.stringify(s));}catch{sessionOnly=true;}
+      }
+      state=s;
+      return {before,after:s.equipped,gained};
+    }).then(result=>{
+      if(result.before!==result.after&&typeof document!=='undefined'){
+        document.dispatchEvent(new CustomEvent('arcane-title-change'));
+      }
+      render();
+      queue.push(...result.gained);
+      announce();
+      return state;
+    });
+  }
+  function feats(a){
+    return a.feats||(a.feats={kills:0,downs:0,bossMask:0,drives:0,challenges:0,escaped:0,lowExit:0,cleanCharger:0});
+  }
+  function teamEvent(g,kind,bossType){
+    for(const actor of g.team){
+      const f=feats(actor);
+      if(kind==='boss'){
+        f.bossMask|=({charger:1,broodmother:2,arbiter:4})[bossType]||0;
+        if(bossType==='charger'&&!f.downs&&actor.hp>0)f.cleanCharger=1;
+      }else if(kind==='escaped'){
+        if(actor.hp>0){f.escaped=1;f.lowExit=actor.hp<actor.maxHp*.25?1:0;}
+      }
+      else f[kind]=(f[kind]||0)+1;
+    }
+  }
+  function observe(g,a,final=false){
+    if(!a||g.resultEligible===false||g.mode==='menu')return;
+    const f=a.feats||{},m=a.metrics||{},mask=f.bossMask||0;
+    const escaped=final&&g.outcome==='extracted'&&f.escaped===1;
+    const values={
+      alchemist:m.reactions,evolution:Object.values(a.spells||{}).some(s=>s.evolved)?1:0,
+      charger:f.cleanCharger,lastlight:escaped&&f.lowExit===1?1:0,
+      medic:m.rescues,trial:escaped&&Heat.count(g.heat)>=2?1:0,frenzy:f.drives,hundred:f.kills,
+      thousand:f.kills,relics:f.challenges,conqueror:(mask&1)+((mask>>1)&1)+((mask>>2)&1),
+      stride:Math.floor((m.distance||0)/10)
+    };
+    let changed=false,unlock=false;
+    for(const d of defs){
+      const n=bounded(values[d.id],d.goal);
+      if(n<=Math.max(observed[d.id]||0,progress(d)))continue;
+      pending[d.id]=n;observed[d.id]=n;
+      changed=true;
+      if(n===d.goal)unlock=true;
+    }
+    if(unlock||final)return flush();
+    if(changed&&!saveTimer)saveTimer=setTimeout(flush,2500);
+  }
+  function render(){
+    if(!dialog?.open)return;
+    let count=0;
+    for(const d of defs){
+      const row=rows.get(d.id),value=progress(d),done=value===d.goal,worn=state.equipped===d.id;
+      if(done)count++;
+      row.li.dataset.unlocked=String(done);
+      row.progress.value=value;
+      row.value.textContent=value+' / '+d.goal;
+      row.button.disabled=!done;
+      row.button.textContent=worn?'卸下称号':done?'佩戴称号':'未解锁';
+      row.button.setAttribute('aria-label',row.button.textContent+'【'+d.title+'】');
+      row.button.setAttribute('aria-pressed',String(worn));
+    }
+    document.getElementById('achievementCount').textContent='已解锁 '+count+' / '+defs.length;
+  }
+  function announce(){
+    if(!banner||bannerTimer||!queue.length)return;
+    const d=queue.shift();
+    banner.textContent='成就解锁 · '+d.name+'　+'+d.reward+' 奥术碎片';
+    banner.hidden=false;
+    bannerTimer=setTimeout(()=>{banner.hidden=true;bannerTimer=0;announce();},2800);
+  }
+  function open(){if(!dialog||dialog.open)return;dialog.showModal();render();}
+  function close(){if(dialog?.open)dialog.close();}
+  function init(){
+    if(dialog)return;
+    dialog=document.getElementById('achievementsDialog');
+    banner=document.getElementById('achievementBanner');
+    rows=new Map();
+    const list=document.getElementById('achievementRows');
+    for(const d of defs){
+      const li=document.createElement('li'),name=document.createElement('h3'),desc=document.createElement('p');
+      const title=document.createElement('small'),reward=document.createElement('span'),value=document.createElement('span');
+      const progress=document.createElement('progress'),button=document.createElement('button');
+      name.textContent=d.name;desc.textContent=d.desc;title.textContent='【'+d.title+'】';
+      reward.textContent='+'+d.reward+' 碎片';reward.className='achievement-reward';
+      progress.max=d.goal;progress.setAttribute('aria-label',d.name+' · 单局最佳进度');
+      button.type='button';button.dataset.equip=d.id;button.className='talent-buy';
+      button.addEventListener('click',()=>flush(state.equipped===d.id?'':d.id));
+      li.append(name,reward,desc,progress,value,title,button);
+      rows.set(d.id,{li,value,progress,button});list.append(li);
+    }
+    document.getElementById('achievementsBtn').addEventListener('click',open);
+    document.getElementById('achievementsClose').addEventListener('click',close);
+    window.addEventListener('storage',e=>{if(e.key===key||e.key===null)flush();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveTimer)flush();});
+    flush();
+  }
+  return {defs,init,open,close,isOpen:()=>Boolean(dialog?.open),observe,feats,teamEvent,flush,
+    equip:id=>flush(id),equipped:()=>state.equipped,title:id=>byId.get(id)?.title||'',isTitle:name=>titles.has(name)};
 })();
 
 const MapThemes = (() => {

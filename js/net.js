@@ -44,6 +44,9 @@ const Snapshots = (() => {
   };
   schemas.team+=' moveStamp blinkRevision speed glideX glideY';
   schemas.team += ' dropUntil dropX dropY';
+  schemas.team += ' feats';
+  schemas.team += ' hurtRevision';
+  schemas.team += ' titleId';
   for (const key of Object.keys(schemas)) schemas[key] = schemas[key].split(' ');
   const groups = Object.keys(schemas);
   const decorativeCaps = {fx:40, texts:32, beamFx:70};
@@ -74,7 +77,7 @@ const Snapshots = (() => {
     const players=[],slots=new Set();
     for(const p of data.players){
       if(!p||!Number.isInteger(p.slot)||p.slot<0||p.slot>3||slots.has(p.slot)||!casterKinds.has(p.kind))return null;
-      players.push({slot:p.slot,nickname:strip(p.nickname,32),kind:p.kind});slots.add(p.slot);
+      players.push({slot:p.slot,nickname:strip(p.nickname,32),kind:p.kind,titleId:Identity.titleId(p.titleId)});slots.add(p.slot);
     }
     return {revision:data.revision,players,ready:[...new Set(data.ready.filter(s=>slots.has(s)))]};
   }
@@ -128,13 +131,20 @@ const Snapshots = (() => {
     }
     return book;
   }
-  function encode(field,v,colors){
+  function encode(field,v,colors,final=false){
+    if(field==='feats')return v?compact([v.kills,v.downs,v.bossMask,v.drives,v.challenges,v.lowExit?2:v.escaped,v.cleanCharger].map(positiveInt)):0;
+    if(field==='titleId')return Identity.titleId(v)||0;
     if(bools.has(field))return v?1:0;
     if(ms.has(field))return int(v,1000);
     if(geometries.has(field))return int(v,4);
     if(stringColors.has(field))return colors.add(v);
     if(field==='kind')return kindCode.get(v)||0;
-    if(field==='metrics')return v?compact(metrics.map(k=>int(v[k],100))):0;
+    if(field==='metrics'){
+      if(!v)return 0;
+      const values=metrics.map(k=>int(v[k],100));
+      if(final&&v.damageBySource)for(const id of Expedition.damageIds)values.push(positiveInt(v.damageBySource[id]));
+      return compact(values);
+    }
     if(field==='shield')return int(v,100);
     if(field==='speed'||field==='glideX'||field==='glideY')return int(v,100);
     if(field==='nickname')return Array.from(strip(v,32)).slice(0,12).join('');
@@ -151,12 +161,25 @@ const Snapshots = (() => {
     return int(v);
   }
   function decode(field,v,colors){
+    if(field==='feats')return {kills:positiveInt(v?.[0]),downs:positiveInt(v?.[1]),bossMask:positiveInt(v?.[2])&7,
+      drives:positiveInt(v?.[3]),challenges:positiveInt(v?.[4]),escaped:v?.[5]===1||v?.[5]===2?1:0,lowExit:v?.[5]===2?1:0,cleanCharger:v?.[6]===1?1:0};
+    if(field==='titleId')return Identity.titleId(v);
     if(bools.has(field))return !!v;
     if(ms.has(field))return int(v)/1000;
     if(geometries.has(field))return int(v)/4;
     if(stringColors.has(field))return colors[positiveInt(v)];
     if(field==='kind')return kinds[int(v)-1]||'shade';
-    if(field==='metrics')return Object.fromEntries(metrics.map((k,i)=>[k,positiveInt(v?.[i])/100]));
+    if(field==='metrics'){
+      const result=Object.fromEntries(metrics.map((k,i)=>[k,positiveInt(v?.[i])/100]));
+      if(Array.isArray(v)&&v.length>metrics.length){
+        result.damageBySource={};
+        Expedition.damageIds.forEach((id,i)=>{
+          const value=v[metrics.length+i];
+          if(Number.isSafeInteger(value)&&value>0)result.damageBySource[id]=value;
+        });
+      }
+      return result;
+    }
     if(field==='shield')return positiveInt(v)/100;
     if(field==='speed'||field==='glideX'||field==='glideY')return int(v)/100;
     if(field==='nickname')return Array.from(strip(v,32)).slice(0,12).join('');
@@ -175,7 +198,7 @@ const Snapshots = (() => {
     if(field==='aim')return {x:int(v?.[0]),y:int(v?.[1])};
     return int(v);
   }
-  function pack(g) {
+  function pack(g,returningActor=null,returningSlot=-1) {
     let writer=worlds.get(g);
     if(!writer){
       writer={seq:0,ids:new WeakMap(),nextId:0,run:g.runId??++nextRun};
@@ -191,9 +214,15 @@ const Snapshots = (() => {
       map.set(value,colorTable.length);
       return colorTable.length;
     }};
-    const rows={};
+    const rows={},final=g.mode==='over';
     for(const group of groups){
       let source=(group==='fields'?g.reactionState?.effects:g[group])||[];
+      // A reconnect after the podium opened may be assigned a different seat.
+      // Only its private final frame needs the archived participant and loadout.
+      if(final&&group==='team'&&returningActor&&returningSlot>0){
+        source=source.filter(a=>a.id!==returningSlot&&a!==returningActor);
+        source=[...source,{...returningActor,id:returningSlot}];
+      }
       const cap=decorativeCaps[group]||hardLimits[group];
       if(group==='texts')source=limitLabels(source,cap,false);
       rows[group]=[];
@@ -217,7 +246,7 @@ const Snapshots = (() => {
           continue;
         }
         const row=[id];
-        for(const key of schemas[group])row.push(encode(key,obj[key],colors));
+        for(const key of schemas[group])row.push(encode(key,obj[key],colors,final));
         rows[group].push(compact(row));
       }
     }
@@ -226,8 +255,9 @@ const Snapshots = (() => {
     for(const name of g.relics||[]){const i=relicNames.indexOf(name);if(i>=0)relics[i]++;}
     const audio=(g.netAudio||[]).slice(-20).filter(e=>g.time-e.time<.8);
     const notices=(g.notices||[]).filter(e=>e.time>=g.time-6).slice(-4);
-    return {v:6,run:g.runId??writer.run,seq:++writer.seq,t:int(g.time,1000),mode:g.mode,
-      map:[Math.max(0,mapIds.indexOf(g.mapId)),g.mapSeed>>>0],
+    // Rounding up can put only the guest past a whole-second score or 30-second shard threshold.
+    return {v:6,run:g.runId??writer.run,seq:++writer.seq,t:Math.floor(g.time*1000),mode:g.mode,
+      map:[Math.max(0,mapIds.indexOf(g.mapId)),g.mapSeed>>>0],heat:Heat.normalize(g.heat),
       rematch:g.mode==='over'?g.rematch:null,
       key:g.rewardKey||'',end:g.outcome||'',extracted:g.extracted?1:0,
       fire:g.friendlyFire===true?1:0,threat:Math.max(1,int(g.threatLevel)),reward:g.upgradeSource==='boss'?1:0,
@@ -240,7 +270,7 @@ const Snapshots = (() => {
       drive:[int(g.overdrive?.charge,1000),int(g.overdrive?.until,1000),positiveInt(g.overdrive?.activations),
         int(g.overdriveCastTime,1000)],
       awards:g.mode==='over'?(g.awards||[]).map(a=>[metrics.indexOf(a.key),a.value,
-        a.winners.map(w=>[w.participantId,strip(w.nickname,32),kindCode.get(w.kind)])]):[],
+        a.winners.map(w=>[w.participantId,strip(w.nickname,32),kindCode.get(w.kind),Identity.titleId(w.titleId)])]):[],
       counts:reactionIds.map(k=>positiveInt(g.stats?.reactionCounts?.[k])),
       last:state?.latest?[reactionIds.indexOf(state.latest.id),int(state.latest.time,1000),...(state.latest.actors||[]).slice(0,2)]:null,
       audio:audio.map(e=>[positiveInt(e.id),soundNames.indexOf(e.kind),int(e.intensity??1,100),int(e.time,1000)]),
@@ -252,7 +282,7 @@ const Snapshots = (() => {
        !Array.isArray(p.xp)||!Array.isArray(p.stats)||!Array.isArray(p.dim))return null;
     const colors=[undefined,...p.colors.map(colorString)];
     const g={online:true,mode:p.mode,runId:p.run,time:p.t/1000,variant:p.variant?'abyss':'classic',
-      mapId:mapIds[p.map?.[0]]||'forest',mapSeed:p.map?.[1]>>>0,rematch:rematchState(p.rematch),
+      mapId:mapIds[p.map?.[0]]||'forest',mapSeed:p.map?.[1]>>>0,heat:Heat.normalize(p.heat),rematch:rematchState(p.rematch),
       rewardKey:typeof p.key==='string'&&/^[a-z0-9_-]{1,100}$/i.test(p.key)?p.key:'',
       outcome:['extracted','wipe','retired'].includes(p.end)?p.end:'',extracted:p.extracted===1,
       friendlyFire:p.fire===1,threatLevel:Math.max(1,positiveInt(p.threat)),upgradeSource:p.reward===1?'boss':'xp',
@@ -273,7 +303,7 @@ const Snapshots = (() => {
         const winners=[];
         for(const w of a[2]){
           if(!Array.isArray(w)||!Number.isSafeInteger(w[0])||!casterKinds.has(kinds[w[2]-1]))continue;
-          winners.push({participantId:w[0],nickname:strip(w[1],32),kind:kinds[w[2]-1]});
+          winners.push({participantId:w[0],nickname:strip(w[1],32),kind:kinds[w[2]-1],titleId:Identity.titleId(w[3])});
         }
         g.awards.push({key:metrics[a[0]],value:Math.max(0,a[1]),winners});
       }
@@ -531,7 +561,7 @@ const Net = (() => {
     const hint=denied?'此操作受到限制。请在 Chrome 访客窗口复测；受管理设备可联系管理员。':'请关闭其他实时通话页面，重新打开游戏后再测。';
     return {ok:false,message:'['+stage+'] '+at+'失败（'+name+'）。'+hint};
   }
-  const label='arcane-coop-v1', version=6;
+  const label='arcane-coop-v1', version=7;
   const mapIds=new Set(['forest','lava','frost']);
   const hostMessages=new Set(['run','start','level','pause','resume','end','lobby','sync','waiting','pickAck','pickState','callout','rematch']);
   const validKey=value=>typeof value==='string'&&/^[a-f0-9]{32}$/.test(value);
@@ -566,7 +596,7 @@ const Net = (() => {
       const value=raw.talents?.[key];
       talents[key]=Number.isInteger(value)?Math.max(0,Math.min(key==='gambit'?3:5,value)):0;
     }
-    return {kind:raw.kind,nickname:Identity.clean(raw.nickname)||'奥术师',palette,talents};
+    return {kind:raw.kind,nickname:Identity.clean(raw.nickname)||'奥术师',titleId:Identity.titleId(raw.titleId),palette,talents};
   }
   function assignProfile(s,slot,profile) {
     const previous=s.players.get(slot);
@@ -578,13 +608,13 @@ const Net = (() => {
     return assigned;
   }
   function hudInfo() {
-    if(!room)return {role:'solo',status:'idle',code:'',self:0,players:[],mapId:'forest',friendlyFire:false,ping:null,error:lastError,diagnostic:lastError};
+    if(!room)return {role:'solo',status:'idle',code:'',self:0,players:[],mapId:'forest',heat:0,friendlyFire:false,ping:null,error:lastError,diagnostic:lastError};
     const s=room;
     const players=[...s.players.entries()].sort((a,b)=>a[0]-b[0]).map(([slot,p])=>
-      ({slot,kind:p.kind,nickname:p.nickname,palette:{...p.palette},talents:{...p.talents},ping:p.ping??null}));
+      ({slot,kind:p.kind,nickname:p.nickname,titleId:p.titleId,palette:{...p.palette},talents:{...p.talents},ping:p.ping??null}));
     const samples=[...s.links.values()].filter(l=>l.ready&&l.rtt!==null).map(l=>l.rtt);
     const ping=samples.length?Math.round(samples.reduce((sum,n)=>sum+n,0)/samples.length):null;
-    return {role:s.role,status:s.status,code:s.code,self:s.self,players,mapId:s.mapId,friendlyFire:s.friendlyFire,ping,error:s.warning,diagnostic:s.diagnostic};
+    return {role:s.role,status:s.status,code:s.code,self:s.self,players,mapId:s.mapId,heat:s.heat,friendlyFire:s.friendlyFire,ping,error:s.warning,diagnostic:s.diagnostic};
   }
   function notifyRoom(){hooks.onRoom?.(hudInfo());}
   function diagnose(s,text){
@@ -649,14 +679,14 @@ const Net = (() => {
     try{c.send(packet);return true;}catch{return false;}
   }
   function active(s,link){return room===s&&s.links.get(link.conn)===link;}
-  function roster(s){return [...s.players].map(([slot,p])=>({slot,kind:p.kind,nickname:p.nickname,palette:p.palette,talents:p.talents,ping:p.ping??null}));}
+  function roster(s){return [...s.players].map(([slot,p])=>({slot,kind:p.kind,nickname:p.nickname,titleId:p.titleId,palette:p.palette,talents:p.talents,ping:p.ping??null}));}
   function sendRoster(s) {
-    const packet={t:'roster',players:roster(s),friendlyFire:s.friendlyFire,mapId:s.mapId};
+    const packet={t:'roster',players:roster(s),friendlyFire:s.friendlyFire,mapId:s.mapId,heat:s.heat};
     for(const link of s.links.values())if(link.ready)write(link,packet);
     notifyRoom();
   }
-  function acceptRoster(s,raw,friendlyFire,mapId) {
-    if(!Array.isArray(raw)||raw.length<1||raw.length>4||typeof friendlyFire!=='boolean'||!mapIds.has(mapId))return false;
+  function acceptRoster(s,raw,friendlyFire,mapId,heat=0) {
+    if(!Array.isArray(raw)||raw.length<1||raw.length>4||typeof friendlyFire!=='boolean'||!mapIds.has(mapId)||!Heat.valid(heat))return false;
     const seats=new Map();
     for(const p of raw) {
       const clean=profileOf(p);
@@ -664,7 +694,7 @@ const Net = (() => {
       seats.set(p.slot,{...clean,nickname:Identity.display(p.nickname)||'奥术师',ping:integer(p.ping)?Math.min(p.ping,60000):null});
     }
     if(!seats.has(0)||!seats.has(s.self))return false;
-    s.players=seats;s.friendlyFire=friendlyFire;s.mapId=mapId;return true;
+    s.players=seats;s.friendlyFire=friendlyFire;s.mapId=mapId;s.heat=heat;return true;
   }
   function releaseLink(s,link) {
     clearTimeout(link.deadline);s.links.delete(link.conn);
@@ -738,14 +768,14 @@ const Net = (() => {
         const assigned=assignProfile(s,slot,hooks.resumeProfile?.(link.resumeKey,profile)||profile);
         clearTimeout(link.deadline);link.lastRx=clock;
         link.remoteHidden=msg.away===true;
-        write(link,{t:'welcome',v:version,slot,resume:link.resumeKey,away:document.hidden,players:roster(s),friendlyFire:s.friendlyFire,mapId:s.mapId});
+        write(link,{t:'welcome',v:version,slot,resume:link.resumeKey,away:document.hidden,players:roster(s),friendlyFire:s.friendlyFire,mapId:s.mapId,heat:s.heat});
         sendRoster(s);
         diagnose(s,'4. '+assigned.nickname+' 已连接 · '+s.players.size+'/4 人。');
         if(active(s,link))hooks.onJoin?.(slot,assigned,Boolean(prior),link.resumeKey,Boolean(admission));
       } else if(s.role==='client'&&msg.t==='welcome'){
         if(msg.v!==version||!integer(msg.slot)||msg.slot<1||msg.slot>3){drop(s,link,'联机版本不兼容。');return;}
         s.self=msg.slot;
-        if(!validKey(msg.resume)||!acceptRoster(s,msg.players,msg.friendlyFire,msg.mapId)){drop(s,link,'房间信息不完整，请重新加入。');return;}
+        if(!validKey(msg.resume)||!acceptRoster(s,msg.players,msg.friendlyFire,msg.mapId,msg.heat)){drop(s,link,'房间信息不完整，请重新加入。');return;}
         rememberKey(s.code,msg.resume);
         clearTimeout(link.deadline);clearTimeout(s.openTimeout);
         link.slot=0;link.ready=true;link.lastRx=clock;link.remoteHidden=msg.away===true;s.status='ready';
@@ -800,7 +830,7 @@ const Net = (() => {
       return;
     }
     if(msg.t==='roster'){
-      if(acceptRoster(s,msg.players,msg.friendlyFire,msg.mapId))notifyRoom();
+      if(acceptRoster(s,msg.players,msg.friendlyFire,msg.mapId,msg.heat))notifyRoom();
     } else if(msg.t==='snapshot'&&integer(msg.seq)&&msg.seq>s.lastFrame&&object(msg.data)){
       s.lastFrame=msg.seq;hooks.onSnapshot?.(msg.data);
     } else if(msg.t==='command'&&hostMessages.has(msg.kind)&&integer(msg.seq)&&msg.seq>s.lastControl){
@@ -1036,7 +1066,7 @@ const Net = (() => {
       detach(s,reason);
     });
   }
-  function begin(role,code,raw,mapId='forest') {
+  function begin(role,code,raw,mapId='forest',heat=0) {
     if(room)return Promise.resolve(false);
     const own=profileOf(raw)||profileOf({kind:'fire',nickname:Identity.get()});
     if(!Identity.clean(raw?.nickname))own.nickname=Identity.get();
@@ -1048,7 +1078,7 @@ const Net = (() => {
     const s={role,code,own,status:'connecting',self:role==='host'?0:null,warning:'',peer:null,ticket,options:peerOptions(),friendlyFire:false,
       players:new Map(),links:new Map(),timers:[],wireSeq:0,inputSeq:0,lastFrame:-1,lastControl:-1,
       attempt:1,collisions:0,reconnect:null,openTimeout:null,retryTimer:null,resolve:null,
-      mapId:mapIds.has(mapId)?mapId:'forest',returning:new Map(),admissions:new Map(),
+      mapId:mapIds.has(mapId)?mapId:'forest',heat:Heat.normalize(heat),returning:new Map(),admissions:new Map(),
       previousKey:role==='client'?savedKey(code):null,
       replace:recentKeys.has(code)||performance.getEntriesByType?.('navigation')[0]?.type==='reload',
       diagnostic:loadingSource||'准备加载联机组件…',readyDiagnostic:'',lastFailure:'',peerId:''};
@@ -1100,6 +1130,12 @@ const Net = (() => {
     if(s.mapId!==mapId){s.mapId=mapId;sendRoster(s);}
     return true;
   }
+  function setHeat(mask){
+    const s=room;
+    if(s?.role!=='host'||s.status!=='ready'||!Heat.valid(mask)||hooks.canSetMap?.()===false)return false;
+    if(s.heat!==mask){s.heat=mask;sendRoster(s);}
+    return true;
+  }
   function closeRoom(resume=false){
     if(!room){lastError='';notifyRoom();return;}
     if(room.role==='client'&&!resume)rememberKey(room.code,null);
@@ -1116,7 +1152,7 @@ const Net = (() => {
       write(l,{t:'visibility',away:document.hidden});
     }
   });
-  return {bind:handlers=>{hooks=handlers||{};},info:hudInfo,send,profile:setProfile,rename,setFriendlyFire,setMap,configureRelay,checkWebRTC,leave,
-    create:(profile,mapId)=>begin('host','',profile,mapId),
+  return {bind:handlers=>{hooks=handlers||{};},info:hudInfo,send,profile:setProfile,rename,setFriendlyFire,setMap,setHeat,configureRelay,checkWebRTC,leave,
+    create:(profile,mapId,heat)=>begin('host','',profile,mapId,heat),
     join:(code,profile)=>begin('client',String(code||'').trim().toLowerCase(),profile)};
 })();
