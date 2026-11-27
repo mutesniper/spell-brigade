@@ -2,6 +2,123 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<script>
+const RelayInvite = (() => {
+  const key = 'arcane_turn_config';
+  const validRoom = /^arcane-[a-z0-9]{4,8}$/;
+  const turnUrl = /^(turns?):([a-z\d.-]+|\[[\da-f:]+\])(?::(\d{1,5}))?(?:\?transport=(udp|tcp))?$/i;
+  let current = null, memoryOnly = false;
+
+  function normalize(value) {
+    if (value === null || value === undefined) return null;
+    if (typeof value !== 'object' || Array.isArray(value)) throw new Error('TURN 配置格式无效。');
+    const url = value.url, user = value.user ?? value.username, cred = value.cred ?? value.credential;
+    if ([url,user,cred].some(field => typeof field !== 'string')) throw new Error('TURN 配置需要地址、用户名和凭据。');
+    const address = url.trim();
+    if (!address && !user.trim() && !cred) return null;
+    const parts = turnUrl.exec(address);
+    if (!parts || (parts[3] && (+parts[3] < 1 || +parts[3] > 65535))) throw new Error('请填写有效的 turn: 或 turns: 服务器地址。');
+    if (!user.trim() || !cred) throw new Error('请填写 TURN 用户名和凭据。');
+    return {url:address, user, cred};
+  }
+
+  function read() {
+    if (!memoryOnly) {
+      let raw;
+      try {
+        raw = window.localStorage.getItem(key);
+      } catch {
+        memoryOnly = true;
+      }
+      if (!memoryOnly) {
+        try { current = raw === null ? null : normalize(JSON.parse(raw)); }
+        catch { current = null; }
+      }
+    }
+    return current && {...current};
+  }
+
+  function save(value) {
+    const config = normalize(value);
+    current = config;
+    try {
+      if (config) window.localStorage.setItem(key, JSON.stringify(config));
+      else window.localStorage.removeItem(key);
+      memoryOnly = false;
+    } catch { memoryOnly = true; }
+    return {config:config && {...config}, persistent:!memoryOnly};
+  }
+
+  function encode(config) {
+    const escaped = encodeURIComponent(JSON.stringify(config));
+    const bytes = escaped.replace(/%([\da-f]{2})/gi, (_,hex) => String.fromCharCode(parseInt(hex,16)));
+    return btoa(bytes);
+  }
+
+  function decode(value) {
+    // URLSearchParams turns an unescaped '+' into a space in manually assembled links.
+    const binary = atob(value.replace(/ /g,'+'));
+    const escaped = Array.from(binary,c => '%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+    const json = decodeURIComponent(escaped);
+    // Also accept links encoded as btoa(encodeURIComponent(JSON.stringify(config))).
+    const config = normalize(JSON.parse(/^%7b/i.test(json) ? decodeURIComponent(json) : json));
+    if (!config) throw new Error('邀请中的 TURN 配置为空。');
+    return config;
+  }
+
+  function makeLink(code,value) {
+    const room = typeof code === 'string' ? code.trim().toLowerCase() : '';
+    if (!validRoom.test(room)) throw new Error('请先创建房间，再复制邀请链接。');
+    const page = new URL(window.location.href);
+    if (page.protocol !== 'https:' && page.protocol !== 'http:') throw new Error('本地文件不能生成可分享的网址。请从已发布的游戏网页复制邀请，或仅复制房间号。');
+    const config = normalize(value);
+    const params = new URLSearchParams();
+    params.set('room',room);
+    if (config) params.set('turn',encode(config));
+    page.username = ''; page.password = ''; page.search = '';
+    page.hash = params.toString();
+    return page.href;
+  }
+
+  function consume() {
+    const location = window.location;
+    const params = new URLSearchParams(location.hash.slice(1));
+    const matched = params.has('room') || params.has('turn');
+    const result = {matched, room:'', config:null, imported:false, persistent:true, cleaned:true, error:''};
+    const problems = [];
+    if (matched) {
+      try { window.history.replaceState(null,'',location.pathname + location.search); }
+      catch {
+        // Some file viewers restrict History API writes. Replacing just the fragment stays on this document.
+        try { location.replace('#'); } catch {}
+        result.cleaned = !location.hash || location.hash === '#';
+        if (!result.cleaned) problems.push('浏览器未能清除邀请参数，请避免分享当前地址栏。');
+      }
+      if (params.has('room')) {
+        const codes = params.getAll('room'), code = codes[0].trim().toLowerCase();
+        if (codes.length === 1 && validRoom.test(code)) result.room = code;
+        else problems.push('邀请中的房间号无效。');
+      }
+      if (params.has('turn')) {
+        try {
+          const values = params.getAll('turn');
+          if (values.length !== 1) throw new Error();
+          const saved = save(decode(values[0]));
+          result.imported = true;
+          result.persistent = saved.persistent;
+        } catch { problems.push('邀请中的 TURN 配置无效，未导入。'); }
+      }
+    }
+    result.config = read();
+    result.persistent = !memoryOnly;
+    result.error = problems.join(' ');
+    return result;
+  }
+
+  return {normalize,read,save,makeLink,consume};
+})();
+const initialInvite=RelayInvite.consume();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16131f">
 <link rel="icon" href="data:,">
@@ -516,6 +633,8 @@ body:has(#menu.hidden) #consoleFrame,body:has(#menu[hidden]) #consoleFrame{botto
 .net-heading,.net-invite,.net-roster-heading,.net-launch,.net-footer,.net-entry-card h3{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .net-heading h2{font-size:clamp(26px,3vw,34px);line-height:1.2;letter-spacing:-.04em;margin:6px 0 3px}
 .net-heading .modal-kicker{font-size:10px}
+.net-invite-notice{margin:8px 0;padding:7px 10px;border-left:3px solid #91d1a5;border-radius:2px;background:#20372d;color:#bdedc9;font-size:12px;line-height:1.5}
+.net-invite-notice[data-state="warning"]{border-color:#dca960;background:#382d20;color:#f3d6a8}
 #netLobbyClose{font-size:23px;line-height:1;align-self:flex-start}
 .net-classes{padding:10px 0 0;border:0;border-top:1px solid var(--line);margin:17px 0}
 .net-classes legend{padding:0 9px 0 0;font-size:11px;color:#c5bacc}
@@ -533,10 +652,18 @@ body:has(#menu.hidden) #consoleFrame,body:has(#menu[hidden]) #consoleFrame{botto
 .net-relay summary:focus-visible,.net-relay input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .net-relay[open] summary{color:var(--ink)}
 .net-relay p{margin:5px 0}
-.net-relay-fields{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:6px}
-.net-relay-fields label{display:grid;gap:3px;min-width:0}
+.net-relay-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
+.net-relay-fields>label,.net-relay-secret{display:grid;gap:3px;min-width:0}
+.net-relay-fields>label:first-child{grid-column:1/-1}
 .net-relay-fields input{width:100%;min-width:0;border:1px solid #887a906e;border-radius:3px;padding:5px 7px;font:500 12px var(--mono);background:#141418;color:#f0eaf2}
-@media(max-width:480px){.net-relay-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.net-relay-fields label:first-child{grid-column:1/-1}}
+.net-secret-control{display:flex;align-items:stretch;min-width:0}
+.net-secret-control input{flex:1;border-radius:3px 0 0 3px}
+#netRelayEye{display:grid;place-items:center;position:relative;width:33px;flex:none;border:1px solid #887a906e;border-left:0;border-radius:0 3px 3px 0;background:#25212b;color:#d1c5d8}
+.net-eye-symbol{width:14px;height:10px;border:1.5px solid currentColor;border-radius:70% 25%;transform:rotate(35deg)}
+.net-eye-symbol:after{content:"";position:absolute;inset:50% auto auto 50%;width:4px;height:4px;transform:translate(-50%,-50%);border-radius:50%;background:currentColor}
+#netRelayEye[aria-pressed=true]:after{content:"";position:absolute;top:50%;left:50%;width:17px;height:1.5px;background:currentColor;box-shadow:0 1px #25212b;transform:translate(-50%,-50%) rotate(-45deg)}
+#netRelayEye:focus-visible,#netRelaySave:focus-visible,.net-share-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#netRelaySave{margin-top:8px;height:29px;padding:0 12px;font-size:11px}
 .net-entry-card{display:flex;flex-direction:column;margin:0;padding:15px;border:1px solid #88778e65;border-radius:5px;background:linear-gradient(130deg,#302936,#24202b)}
 .net-entry-card.host-card{border-color:#9dad6a7a;background:linear-gradient(128deg,#34382c,#25232a 84%)}
 .net-entry-card h3,.net-roster-heading h3{margin:0;font-size:16px;line-height:1.4}
@@ -551,8 +678,13 @@ body:has(#menu.hidden) #consoleFrame,body:has(#menu[hidden]) #consoleFrame{botto
 .net-join-row input::placeholder{color:#978e9f;opacity:1}
 .net-join-row .secondary{padding:0 10px;height:36px}
 .net-room{padding-top:1px}
-.net-invite{border:1px solid #9fbe6b69;border-radius:5px;background:linear-gradient(100deg,#30362c,#232128 89%);padding:11px 14px}
-.net-invite>div{min-width:0;flex:1}
+.net-invite{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:5px;border:1px solid #9fbe6b69;border-radius:5px;background:linear-gradient(100deg,#30362c,#232128 89%);padding:11px 14px}
+.net-invite-code{min-width:0}
+.net-share-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.net-share-actions button{white-space:nowrap;height:31px;font-size:11px;padding:0 11px}
+.net-share-actions .primary{width:auto}
+.net-invite-privacy{grid-column:1/-1;color:#b4bcaa;font-size:10px;line-height:1.5}
+.net-invite:has(#netCopyInvite[hidden]) .net-invite-privacy{display:none}
 .net-invite label{display:block;color:#c1cbae;font-size:10px}
 #netCode{display:block;width:100%;border:0;outline:0;color:#e6f8b9;background:transparent;font:700 clamp(20px,3.8vw,27px)/1.32 var(--mono);padding:0;user-select:text}
 .net-roster-heading{margin:14px 0 6px}
@@ -602,6 +734,10 @@ button:disabled{cursor:default}
   .online-lobby:has(#netRoom:not([hidden])) #netIntro,.online-lobby .net-heading .modal-kicker{display:none}
   .online-lobby .net-heading h2{margin:0}
   .online-lobby .net-classes{margin:4px 0}
+}
+@media(max-width:480px){
+  .net-invite:has(#netCopyInvite:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  .net-invite-notice{font-size:11px}
 }
 .tactic-menu {position:relative;pointer-events:auto;color:#e5deef;font:600 11px var(--ui);z-index:2}
 .tactic-menu summary {display:flex;align-items:center;gap:7px;width:max-content;cursor:pointer;list-style:none;background:#1a1923ee;border:1px solid #665877;border-radius:4px;padding:5px 8px}
@@ -696,6 +832,7 @@ button:disabled{cursor:default}
     <button type="button" class="tool-btn square" id="netLobbyClose" aria-label="关闭联机大厅" title="返回主菜单">×</button>
   </div>
   <p class="modal-sub" id="netIntro">2–4 人在线组队。空位由 AI 补齐，队友也可在战斗途中加入。</p>
+  <p id="netInviteNotice" class="net-invite-notice" role="status" aria-live="polite" hidden></p>
   <fieldset class="net-classes"><legend>我的职业</legend><div>
     <button type="button" data-net-class="fire" aria-pressed="false"><canvas data-glyph="fire" width="40" height="40" aria-hidden="true"></canvas>烈焰术士</button>
     <button type="button" data-net-class="storm" aria-pressed="false"><canvas data-glyph="storm" width="40" height="40" aria-hidden="true"></canvas>雷霆法师</button>
@@ -712,17 +849,25 @@ button:disabled{cursor:default}
       <label for="netCodeInput">房间 ID</label>
       <div class="net-join-row"><input id="netCodeInput" type="text" placeholder="arcane-xxxxx" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required><button id="netJoin" class="secondary" type="submit">加入</button></div>
     </form>
-    <details class="net-relay" id="netRelay"><summary>自定义 TURN（可选）</summary>
-      <p id="netRelayHint">留空使用公共节点。自定义中继凭据仅在本标签页使用。</p>
+    <details class="net-relay" id="netRelay"><summary>TURN 中继设置</summary>
+      <p id="netRelayHint">留空使用 STUN 直连。中继设置保存在本浏览器，下次打开会自动填入。</p>
       <div class="net-relay-fields">
-        <label>TURN 地址<input type="text" id="netRelayUrl" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="turns:主机名:443?transport=tcp" aria-describedby="netRelayHint"></label>
-        <label>用户名<input type="text" id="netRelayUser" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-        <label>密码<input type="password" id="netRelayPassword" autocomplete="new-password" spellcheck="false"></label>
+        <label for="netRelayUrl">TURN URL<input type="text" id="netRelayUrl" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="turns:global.relay.metered.ca:443?transport=tcp" aria-describedby="netRelayHint"></label>
+        <label for="netRelayUser">Username<input type="text" id="netRelayUser" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <div class="net-relay-secret"><label for="netRelayPassword">Credential</label><div class="net-secret-control">
+          <input type="password" id="netRelayPassword" autocomplete="new-password" autocapitalize="none" spellcheck="false">
+          <button type="button" id="netRelayEye" aria-controls="netRelayPassword" aria-pressed="false" aria-label="显示中继密码" title="显示中继密码"><span class="net-eye-symbol" aria-hidden="true"></span></button>
+        </div></div>
       </div>
+      <button type="button" class="secondary" id="netRelaySave">保存设置</button>
     </details>
   </section>
   <section id="netRoom" class="net-room" aria-label="房间信息" hidden>
-    <div class="net-invite"><div><label for="netCode">房间 ID</label><input id="netCode" type="text" readonly spellcheck="false" aria-label="房间 ID"></div><button id="netCopy" type="button" class="secondary">复制 ID</button></div>
+    <div class="net-invite">
+      <div class="net-invite-code"><label for="netCode">房间 ID</label><input id="netCode" type="text" readonly spellcheck="false" aria-label="房间 ID"></div>
+      <div class="net-share-actions"><button id="netCopyInvite" type="button" class="primary" aria-describedby="netInvitePrivacy" hidden>复制邀请链接</button><button id="netCopy" type="button" class="secondary">仅复制房间号</button></div>
+      <small class="net-invite-privacy" id="netInvitePrivacy">如已配置中继，持有邀请链接的人可以读取其中的凭据，请仅发给信任的好友。</small>
+    </div>
     <div class="net-roster-heading"><h3>出战小队</h3><span id="netHumanCount"></span></div>
     <ul id="netPlayers" class="net-players" aria-label="房间玩家和 AI 空位"></ul>
     <div class="net-launch"><button type="button" id="netBegin" class="primary"><span class="icon" data-icon="swords" aria-hidden="true"></span>开始联机战斗</button><span id="netAwaitHost" hidden>已就绪，等待房主开始战斗</span></div>
@@ -4388,29 +4533,17 @@ const Net = (() => {
     'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'
   ];
   const stageTimeout=15000, maxAttempts=3;
-  const stunUrls=['stun:stun.miwifi.com:3478','stun:stun.qq.com:3478',
+  const stunUrls=['stun:stun.qq.com:3478',
     'stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302'];
-  const openRelayUrls=['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443',
-    'turn:openrelay.metered.ca:443?transport=tcp','turns:openrelay.metered.ca:443?transport=tcp'];
   let customRelay=null;
   function configureRelay(value){
     if(room)throw new Error('请在创建或加入房间之前设置 TURN。');
-    if(!value){customRelay=null;return;}
-    const url=String(value.url||'').trim(),username=String(value.username||'').trim();
-    const credential=String(value.credential||'');
-    const match=/^(turns?):([a-z\d.-]+|\[[\da-f:]+\])(?::(\d{1,5}))?(?:\?transport=(udp|tcp))?$/i.exec(url);
-    if(!match||(match[3]&&(+match[3]<1||+match[3]>65535)))throw new Error('请填写有效的 turn: 或 turns: 服务器地址。');
-    if(!username||!credential)throw new Error('还需填写 TURN 用户名和密码。');
-    customRelay={urls:url,username,credential};
+    const cfg=RelayInvite.normalize(value);
+    customRelay=cfg?{urls:cfg.url,username:cfg.user,credential:cfg.cred}:null;
   }
   function peerOptions(){
     const iceServers=customRelay?[{...customRelay}]:[];
     iceServers.push(...stunUrls.map(urls=>({urls})));
-    // Keep the TURN routes shipped by PeerJS 1.5.4 when overriding its RTC configuration.
-    iceServers.push({urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],
-      username:'peerjs',credential:'peerjsp'});
-    // Metered documents these public demo settings; a provisioned relay can be set above.
-    iceServers.push({urls:[...openRelayUrls],username:'openrelayproject',credential:'openrelayproject'});
     return {secure:true,debug:2,config:{iceServers,iceTransportPolicy:'all',sdpSemantics:'unified-plan'}};
   }
   function probeDataChannel(config){
@@ -4975,7 +5108,7 @@ const Lobby = (() => {
   const idle = {role:'solo',status:'idle',code:'',self:0,players:[],ping:null,error:''};
   let room = idle, hooks = {}, lastRoster = '', message = '', copyTimer = 0;
   let action = 0, pending = false;
-  let localCheck = null;
+  let localCheck = null, activeRelay = null, relayPersistent = true;
 
   function setText(node, value) {
     if(node.textContent!==value)node.textContent=value;
@@ -5039,7 +5172,9 @@ const Lobby = (() => {
     byId('netCreate').disabled=busy;
     byId('netJoin').disabled=busy;
     byId('netCodeInput').disabled=busy;
-    for(const field of byId('netRelay').querySelectorAll('input'))field.disabled=busy||connected;
+    for(const field of byId('netRelay').querySelectorAll('input,button'))field.disabled=busy||connected;
+    byId('netCopyInvite').hidden=!host;
+    if(connected)byId('netInviteNotice').hidden=true;
     byId('netCode').value=connected?room.code:'';
     byId('netBegin').hidden=!host;
     byId('netAwaitHost').hidden=!guest;
@@ -5068,7 +5203,7 @@ const Lobby = (() => {
     setText(diagnostic,localCheck?.message || room.diagnostic || '等待创建或加入房间。');
     diagnostic.parentElement.dataset.state=localCheck?(localCheck.ok?'ready':'error'):
       room.error?'error':busy?'connecting':connected?'ready':'idle';
-    footerMessage(localCheck?'':room.error || message || (connected && host?'将房间 ID 发给队友，即可加入。':''));
+    footerMessage(localCheck?'':room.error || message || (connected && host?'将邀请链接发给好友，即可加入。':''));
   }
   function open() {
     if(dialog.open||hooks.canOpen?.()===false)return;
@@ -5076,10 +5211,42 @@ const Lobby = (() => {
     dialog.showModal();
   }
   function close() {if(dialog.open)dialog.close();}
-  function applyRelaySettings() {
-    const url=byId('netRelayUrl').value.trim(),username=byId('netRelayUser').value.trim(),credential=byId('netRelayPassword').value;
+  function showCredential(visible) {
+    byId('netRelayPassword').type=visible?'text':'password';
+    const button=byId('netRelayEye');
+    button.setAttribute('aria-pressed',String(visible));
+    button.title=visible?'隐藏中继密码':'显示中继密码';
+    button.setAttribute('aria-label',button.title);
+  }
+  function offerInvite(invite) {
+    const cfg=invite.config;
+    byId('netRelayUrl').value=cfg?.url||'';
+    byId('netRelayUser').value=cfg?.user||'';
+    byId('netRelayPassword').value=cfg?.cred||'';
+    showCredential(false);
+    if(!invite.matched)return;
+    if(invite.room)byId('netCodeInput').value=invite.room;
+    const notice=byId('netInviteNotice');
+    let text='';
+    if(invite.room && invite.imported)text='已通过邀请链接自动加载房间号与中继配置，点击加入即可开黑';
+    else if(invite.room)text='已加载邀请房间号，点击加入即可开黑。';
+    else if(invite.imported)text='已加载邀请中的 TURN 配置，请填写要加入的房间号。';
+    if(invite.error)text+=(text?' ':'')+invite.error;
+    if(!invite.persistent)text+=' 浏览器未能写入本地存储，此配置仅在本页生效。';
+    notice.dataset.state=invite.error?'warning':'ready';
+    setText(notice,text);
+    notice.hidden=!text;
+    if(!pending && room.status==='idle')open();
+  }
+  function applyRelaySettings(persist=false) {
     try{
-      Net.configureRelay(url||username||credential?{url,username,credential}:null);
+      const cfg=RelayInvite.normalize({url:byId('netRelayUrl').value,user:byId('netRelayUser').value,cred:byId('netRelayPassword').value});
+      Net.configureRelay(cfg);
+      if(persist){
+        relayPersistent=RelayInvite.save(cfg).persistent;
+        activeRelay=cfg;
+        showCredential(false);
+      }
     }catch(error){
       byId('netRelay').open=true;
       status(error.message||'请检查自定义 TURN 地址和凭据。',false);
@@ -5094,7 +5261,7 @@ const Lobby = (() => {
     const input=byId('netCodeInput');
     const code=input.value.trim().toLowerCase();
     if(joining&&!code){input.focus();return;}
-    if(!applyRelaySettings())return;
+    if(!applyRelaySettings(true))return;
     pending=true;
     const ticket=++action;
     byId('netRelay').open=false;
@@ -5103,36 +5270,45 @@ const Lobby = (() => {
     try {
       const ok=joining?await hooks.onJoin(code):await hooks.onCreate();
       if(ticket!==action)return;
-      message=ok===false?'连接未完成，可重新尝试。':'';
+      message=ok===false?'连接未完成，可重新尝试。':!relayPersistent?'浏览器未能写入本地存储，中继设置仅在本页生效。':'';
     }catch{
       if(ticket===action)message='连接未完成，请检查网络和房间 ID 后重试。';
     }finally{
       if(ticket===action){pending=false;render();}
     }
   }
+  async function copyText(value) {
+    try {
+      if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);return true;}
+    }catch{}
+    const field=document.createElement('textarea'),previous=document.activeElement;
+    field.value=value;field.readOnly=true;
+    field.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none';
+    (dialog.open?dialog:document.body).append(field);
+    try{
+      field.focus({preventScroll:true});field.select();
+      return document.execCommand('copy');
+    }catch{return false;}
+    finally{field.value='';field.remove();previous?.focus({preventScroll:true});}
+  }
+  async function copyInvite() {
+    const code=room.code;
+    if(room.role!=='host'||room.status!=='ready'||!code)return;
+    try{
+      const copied=await copyText(RelayInvite.makeLink(code,activeRelay));
+      if(room.code===code)status(copied?'邀请链接已复制。':'剪贴板不可用，可点击“仅复制房间号”。');
+    }catch(error){status(error.message);}
+  }
   async function copyCode() {
     const code=room.code;
     if(room.status!=='ready'||!code)return;
-    let copied=false;
-    try {
-      if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(code);copied=true;}
-    }catch{}
-    if(!copied){
-      const field=dialog.open?byId('netCode'):document.createElement('input');
-      const previous=document.activeElement;
-      if(!dialog.open){
-        field.value=code;field.readOnly=true;
-        field.style.cssText='position:fixed;left:0;bottom:0;opacity:0;pointer-events:none';
-        document.body.append(field);
-      }
-      field.focus({preventScroll:true});field.select();
-      try{copied=document.execCommand('copy');}catch{}
-      if(!dialog.open){field.remove();previous?.focus({preventScroll:true});}
-    }
+    const copied=await copyText(code);
+    if(room.code!==code)return;
+    if(!copied&&dialog.open){byId('netCode').focus();byId('netCode').select();}
     clearTimeout(copyTimer);
     setText(byId('netCopy'),copied?'已复制':'选择 ID');
     status(copied?'房间 ID 已复制':('房间 ID 为 '+code+'，可手动复制。'));
-    copyTimer=setTimeout(()=>{setText(byId('netCopy'),'复制 ID');},1500);
+    copyTimer=setTimeout(()=>{setText(byId('netCopy'),'仅复制房间号');},1500);
   }
   function wait(ready,total,chosen=false) {
     const line=byId('netUpgradeWait');
@@ -5155,6 +5331,17 @@ const Lobby = (() => {
     hooks=callbacks;
     byId('onlineBtn').addEventListener('click',open);
     byId('netLobbyClose').addEventListener('click',close);
+    dialog.addEventListener('close',()=>showCredential(false));
+    byId('netRelayEye').addEventListener('click',()=>showCredential(byId('netRelayPassword').type==='password'));
+    byId('netRelaySave').addEventListener('click',()=>{
+      localCheck=null;
+      if(!applyRelaySettings(true))return;
+      status(!relayPersistent?'浏览器未能写入本地存储，设置仅在本页生效。':activeRelay?'中继设置已保存到此浏览器。':'已清除本机的中继设置。',false);
+    });
+    window.addEventListener('hashchange',()=>{
+      const invite=RelayInvite.consume();
+      if(invite.matched)offerInvite(invite);
+    });
     byId('netCreate').addEventListener('click',()=>connect(false));
     byId('netRTCCheck').addEventListener('click',()=>{
       if(pending||room.status!=='idle')return;
@@ -5171,6 +5358,7 @@ const Lobby = (() => {
       if(room.status==='ready'&&room.role==='host'){close();hooks.onStart();}
     });
     byId('netCopy').addEventListener('click',copyCode);
+    byId('netCopyInvite').addEventListener('click',copyInvite);
     byId('netPing').addEventListener('click',copyCode);
     byId('touchUlt').addEventListener('click',()=>hooks.onUlt?.());
     for(const b of dialog.querySelectorAll('[data-net-class]')){
@@ -5178,7 +5366,7 @@ const Lobby = (() => {
     }
     render();
   }
-  return {bind,render,open,close,isOpen:()=>dialog.open,wait,cooldown,status};
+  return {bind,render,open,close,offerInvite,isOpen:()=>dialog.open,wait,cooldown,status};
 })();
 </script>
 <script>
@@ -6302,6 +6490,7 @@ arena.tabIndex=-1;
 bindGameUI();
 resizeGame();
 backToMenu();
+Lobby.offerInvite(initialInvite);
 paintUiGlyphs(document);
 nextFrame();
 </script>
